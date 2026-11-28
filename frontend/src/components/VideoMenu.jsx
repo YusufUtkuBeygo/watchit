@@ -201,7 +201,7 @@ function copyWithTextarea(text) {
   box.style.opacity = '0';
   document.body.appendChild(box);
   box.select();
-  let ok = false;
+  let ok;
   try {
     ok = document.execCommand('copy');
   } catch {
