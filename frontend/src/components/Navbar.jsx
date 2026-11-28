@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import UploadModal from './UploadModal';
 import LoginModal from './LoginModal';
 import NotificationBell from './NotificationBell';
+import { OPEN_LOGIN_EVENT } from '../utils/loginPrompt';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +23,13 @@ const Navbar = ({ onMenuClick, isMenuOpen }) => {
   const [searchParams] = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+
+  //Başka bir yerden (ör. video kartının menüsü) giriş penceresi istenirse burada açılır (utils/loginPrompt)
+  useEffect(() => {
+    const open = () => setIsLoginOpen(true);
+    window.addEventListener(OPEN_LOGIN_EVENT, open);
+    return () => window.removeEventListener(OPEN_LOGIN_EVENT, open);
+  }, []);
 
   //Arama kutusu; arama sayfasındaysak adresteki kelimeyle başlar
   const [query, setQuery] = useState(searchParams.get('q') || '');
@@ -95,10 +103,13 @@ const Navbar = ({ onMenuClick, isMenuOpen }) => {
             <UserMenu user={user} onSignOut={() => { signOut(); navigate('/'); }} />
           </>
         ) : (
+          <>
+          <NotificationBell guest onLogin={() => setIsLoginOpen(true)} />
           <button className="login-btn" onClick={() => setIsLoginOpen(true)}>
             <CircleUser size={20} />
             <span>Giriş yap</span>
           </button>
+          </>
         )}
       </div>
     </header>

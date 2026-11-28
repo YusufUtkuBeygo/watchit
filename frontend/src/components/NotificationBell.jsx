@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { getMyNotifications, getUnreadNotificationCount, markNotificationRead, deleteNotification } from '../services/notificationService';
 import { timeAgo } from '../utils/format';
 
-//Üst çubuktaki zil: okunmamış sayısı rozeti, tıklayınca bildirim listesi
-export default function NotificationBell() {
+//Üst çubuktaki zil: okunmamış sayısı rozeti, tıklayınca bildirim listesi.
+//guest: giriş yok; zil yine görünür, tıklayınca "giriş yap" kutusu açılır (onLogin giriş penceresini açar)
+export default function NotificationBell({ guest = false, onLogin }) {
   const [notifications, setNotifications] = useState([]);
   //Rozetteki sayı backend'den gelir: menüde yalnız son 10 bildirim var
   const [unreadCount, setUnreadCount] = useState(0);
@@ -15,6 +16,7 @@ export default function NotificationBell() {
 
   //Açılışta ve her menü açılışında son 10 bildirim ve okunmamış sayısı yenilenir
   useEffect(() => {
+    if (guest) return;
     let ignore = false;
     Promise.all([getMyNotifications(0, 10), getUnreadNotificationCount()])
       .then(([page, count]) => {
@@ -25,7 +27,7 @@ export default function NotificationBell() {
       })
       .catch(() => { if (!ignore) setHasError(true); });
     return () => { ignore = true; };
-  }, [isOpen]);
+  }, [isOpen, guest]);
 
   //Dışarı tıklayınca ya da Esc ile kapanır
   useEffect(() => {
@@ -75,7 +77,24 @@ export default function NotificationBell() {
         {unreadCount > 0 && <span className="bell-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
       </button>
 
-      {isOpen && (
+      {isOpen && guest && (
+        <div className="dropdown notification-dropdown">
+          <div className="dropdown-header"><strong>Bildirimler</strong></div>
+          <div className="notification-guest">
+            <Bell size={32} aria-hidden="true" />
+            <p>Abone olduğun kanallardan yeni videolar, yorumlarına gelen yanıtlar ve beğeniler burada görünür.</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => { setIsOpen(false); onLogin?.(); }}
+            >
+              Giriş yap
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isOpen && !guest && (
         <div className="dropdown notification-dropdown">
           <div className="dropdown-header"><strong>Bildirimler</strong></div>
           {hasError && <p className="notification-empty">Bildirimler yüklenemedi.</p>}
