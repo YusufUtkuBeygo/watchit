@@ -51,9 +51,10 @@ public class TranscriptIndexer {
         return write(videoId, VISUAL, TranscriptChunker.chunk(asSentences));
     }
 
+    //Önce yeniler yazılır, sonra eskiler silinir. Tersi olunca Gemini kotası dolduğunda (429) eski parçalar silinmiş,
+    //yenileri yazılamamış kalıyor ve video aramadan düşüyordu (29 Kasım'da 7 videoda oldu)
     private int write(Long videoId, String source, List<TranscriptChunker.Chunk> chunks)
     {
-        deleteSource(videoId, source);
         List<Document> documents = chunks.stream()
                 .map(c -> new Document(c.text(), Map.of(
                         "videoId", videoId,
@@ -63,14 +64,16 @@ public class TranscriptIndexer {
                 .toList();
         if(!documents.isEmpty())
             vectorStore.add(documents);
+        deleteOld(videoId, source, documents.stream().map(Document::getId).toList());
         return documents.size();
     }
 
-    //Yalnız bir türün parçalarını siler (video_id sütunu V12'de metadata'dan üretiliyor)
-    public void deleteSource(Long videoId, String source)
+    //Videonun o türdeki eski parçalarını siler; az önce yazılanlar (keepIds) kalır.
+    //video_id sütunu V12'de metadata'dan üretiliyor; keepIds PostgreSQL dizisi olarak gider: "{id1,id2}"
+    private void deleteOld(Long videoId, String source, List<String> keepIds)
     {
-        jdbcTemplate.update("DELETE FROM vector_store WHERE video_id = ? AND coalesce(metadata->>'source', 'speech') = ?",
-                videoId, source);
+        jdbcTemplate.update("DELETE FROM vector_store WHERE video_id = ? AND coalesce(metadata->>'source', 'speech') = ? "
+                + "AND id <> ALL (?::uuid[])", videoId, source, "{" + String.join(",", keepIds) + "}");
     }
 
     //Video silinince veritabanı kendisi siler (V12); bu metot bütün parçaları elle temizlemek için
