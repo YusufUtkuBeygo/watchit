@@ -97,6 +97,7 @@ tasks.register('eval', Test) {
 		includeTags 'eval'
 	}
 	systemProperty 'eval.pauseMs', findProperty('eval.pauseMs') ?: '4000'
+	systemProperty 'eval.only', findProperty('eval.only') ?: ''
 	systemProperty 'hls.run-on-startup', 'false'
 	systemProperty 'rate-limit.enabled', 'false'
 	systemProperty 'chapters.run-on-startup', 'false'
