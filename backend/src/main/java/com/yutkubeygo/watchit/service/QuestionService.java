@@ -214,9 +214,9 @@ public class QuestionService {
                 .compile("^\\s*\\[(VIDEO|KARMA|GENEL)\\]\\s*", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(raw);
         String basis;
         String text = raw;
-        //Parantez içinde dakika: "(04:59)", aralık "(00:42 - 01:28)" ya da liste "(01:47, 03:19)".
+        //Parantez içinde dakika: "(04:59)", aralık "(00:42 - 01:28)" ya da liste "(01:47, 03:19)"; köşeli parantezle de ("[00:00 - 00:57]").
         //Eskiden yalnız tek dakika tanınıyordu; aralık yazan doğru cevap "genel bilgi" sayılıp kaynakları gizleniyordu
-        boolean hasTime = raw.matches("(?s).*\\(\\s*\\d{1,2}:\\d{2}.*");
+        boolean hasTime = raw.matches("(?s).*[(\\[]\\s*\\d{1,2}:\\d{2}.*");
         if(m.find())
         {
             basis = switch(m.group(1).toUpperCase(Locale.ROOT))
