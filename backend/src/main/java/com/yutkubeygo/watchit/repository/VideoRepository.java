@@ -80,6 +80,7 @@ public interface VideoRepository extends JpaRepository<Video,Long>, JpaSpecifica
     //  - yaş (gün) / 14                     her iki haftada 1 puan düşer: yeni videolar öne
     //  - 5 bitirdiysem, - 1,5 yarım bıraktıysam (zaten gördüm)
     //  - 3 kendi videomsa
+    //"İlgilenmiyorum" dediğim videolar ve "Kanalı önerme" dediğim kanalların videoları hiç gelmez (V30).
     //Girişsizde (userId null) kişisel kısımlar 0 olur: popülerlik + yenilik kalır. categoryId verilirse yalnız o kategori.
     @Query(value = """
             SELECT v.* FROM videos v
@@ -88,7 +89,9 @@ public interface VideoRepository extends JpaRepository<Video,Long>, JpaSpecifica
             LEFT JOIN watch_history_log h ON h.video_id = v.id AND h.user_id = CAST(:userId AS bigint)
             LEFT JOIN (SELECT wv.category, count(*) AS cnt FROM watch_history_log w JOIN videos wv ON wv.id = w.video_id
                        WHERE w.user_id = CAST(:userId AS bigint) GROUP BY wv.category) interest ON interest.category = v.category
-            WHERE CAST(:categoryId AS bigint) IS NULL OR v.category = CAST(:categoryId AS bigint)
+            WHERE (CAST(:categoryId AS bigint) IS NULL OR v.category = CAST(:categoryId AS bigint))
+              AND NOT EXISTS (SELECT 1 FROM hidden_videos hv WHERE hv.video_id = v.id AND hv.user_id = CAST(:userId AS bigint))
+              AND NOT EXISTS (SELECT 1 FROM hidden_channels hc WHERE hc.channel_id = v.channel_id AND hc.user_id = CAST(:userId AS bigint))
             ORDER BY ( ln(1 + v.view_count)
                      + CASE WHEN s.id IS NOT NULL THEN 3 ELSE 0 END
                      + LEAST(coalesce(interest.cnt, 0), 5) * 0.6
@@ -97,7 +100,12 @@ public interface VideoRepository extends JpaRepository<Video,Long>, JpaSpecifica
                      - CASE WHEN ch.owner_id = CAST(:userId AS bigint) THEN 3 ELSE 0 END ) DESC,
                      v.id DESC
             """,
-            countQuery = "SELECT count(*) FROM videos v WHERE CAST(:categoryId AS bigint) IS NULL OR v.category = CAST(:categoryId AS bigint)",
+            countQuery = """
+                    SELECT count(*) FROM videos v
+                    WHERE (CAST(:categoryId AS bigint) IS NULL OR v.category = CAST(:categoryId AS bigint))
+                      AND NOT EXISTS (SELECT 1 FROM hidden_videos hv WHERE hv.video_id = v.id AND hv.user_id = CAST(:userId AS bigint))
+                      AND NOT EXISTS (SELECT 1 FROM hidden_channels hc WHERE hc.channel_id = v.channel_id AND hc.user_id = CAST(:userId AS bigint))
+                    """,
             nativeQuery = true)
     Page<Video> findForYou(@Param("userId") Long userId, @Param("categoryId") Long categoryId, Pageable pageable);
 
