@@ -1,9 +1,13 @@
 {
-  "aciklama": "Videoya soru sor (RAG) değerlendirme seti: 3 video, 30 soru (20 cevaplı, 10 cevapsız). gold: cevabın geçtiği zaman aralıkları (saniye, Hit@3 için). keywords: doğru sayılmak için cevapta geçmesi gereken kelime grupları; her grup için seçeneklerden biri yeter, bütün gruplar gerekir (büyük/küçük harf ve Türkçe işaretler önemsiz). Cevapsız sorularda doğru davranış 'bulunamadı'.",
+  "aciklama": "Videoya soru sor (RAG) değerlendirme seti: 3 video, 30 soru (20 cevaplı, 10 cevapsız). gold: cevabın geçtiği zaman aralıkları (saniye, Hit@3 için). keywords: doğru sayılmak için cevapta geçmesi gereken kelime grupları; her grup için seçeneklerden biri yeter, bütün gruplar gerekir (büyük/küçük harf ve Türkçe işaretler önemsiz). Cevapsız sorularda doğru davranış 'bulunamadı'. Görüntü soruları (kaynak: gorsel, 28 Kasım): konuşmasız videolarda ve konuşmalı bir videoda görüntüyle ilgili sorular; isabet görüntü parçalarıyla ölçülür, altın aralıklar karelere bakılarak doğrulandı.",
   "videolar": {
     "tos": "Tears of Steel",
     "ed": "Elephants Dream",
-    "nasa": "ECLSS: Uzay İstasyonunda Hava ve Su"
+    "nasa": "ECLSS: Uzay İstasyonunda Hava ve Su",
+    "chaplin": "Chaplin: Easy Street (1917)",
+    "gocmen": "Chaplin: Göçmen (1917)",
+    "x59": "X-59 sessiz süpersonik uçağın yapımı",
+    "kasirga": "Uzay istasyonundan Franklin Kasırgası"
   },
   "sorular": [
     {"id": "T1", "video": "tos", "question": "Tom ne yapmak istiyor, neden Celia'dan ayrılıyor?", "answerable": true,
@@ -88,6 +92,33 @@
     {"id": "NX3", "video": "nasa", "question": "Su geri kazanım sistemi kaç dolara mal oldu?", "answerable": false, "gold": [], "keywords": [],
      "reference": "Videoda geçmiyor (yalnız 'önemli tasarruf' deniyor, rakam yok)."},
     {"id": "NX4", "video": "nasa", "question": "Mars'a ilk insanlı yolculuk ne zaman yapılacak?", "answerable": false, "gold": [], "keywords": [],
-     "reference": "Videoda geçmiyor."}
+     "reference": "Videoda geçmiyor."},
+    {"id": "G1", "video": "chaplin", "kaynak": "gorsel", "question": "Duvardaki tabelada ne ilanı var?", "answerable": true,
+     "gold": [[250, 270]], "keywords": [["policeman", "polis"]],
+     "reference": "\"POLICEMAN WANTED AT ONCE\": acil polis aranıyor ilanı."},
+    {"id": "G2", "video": "chaplin", "kaynak": "gorsel", "question": "Polis iri adamı nasıl etkisiz hale getiriyor?", "answerable": true,
+     "gold": [[487, 540]], "keywords": [["lamba", "direk", "fener"]],
+     "reference": "Sokak lambasının direğini adamın başına bükerek / lambaya sıkıştırarak."},
+    {"id": "G3", "video": "chaplin", "kaynak": "gorsel", "question": "Filmin ilk sahnelerinde insanlar nerede toplanmış, ne yapıyorlar?", "answerable": true,
+     "gold": [[0, 170]], "keywords": [["kilise", "cemaat", "ibadet", "misyon", "vaaz"], ["şarkı", "ilahi", "piyano", "vaaz"]],
+     "reference": "Kilise benzeri bir salonda cemaat piyano eşliğinde ilahi söylüyor, kürsüde bir vaiz konuşuyor."},
+    {"id": "G4", "video": "gocmen", "kaynak": "gorsel", "question": "Göçmenler hangi araçla yolculuk ediyor?", "answerable": true,
+     "gold": [[34, 160]], "keywords": [["gemi", "vapur", "ship"]],
+     "reference": "Gemiyle: güvertede yatan göçmenler, küpeşteye eğilen adam."},
+    {"id": "G5", "video": "x59", "kaynak": "gorsel", "question": "Uçak nerede yapılıyor?", "answerable": true,
+     "gold": [[0, 57]], "keywords": [["fabrika", "montaj", "hangar", "tesis"]],
+     "reference": "Büyük bir fabrika/montaj hangarında, etrafında çalışanlarla."},
+    {"id": "G6", "video": "kasirga", "kaynak": "gorsel", "question": "Kasırga nereden görüntülenmiş?", "answerable": true,
+     "gold": [[20, 240]], "keywords": [["uzay", "istasyon"]],
+     "reference": "Uzaydan, Uluslararası Uzay İstasyonu'ndan."},
+    {"id": "G7", "video": "tos", "kaynak": "gorsel", "question": "Balkondaki genç adamın elinde ne var?", "answerable": true,
+     "gold": [[120, 160]], "keywords": [["tüfek", "tüfeğ", "silah", "rifle", "dürbün", "nişangah", "nişangâh"]],
+     "reference": "Dürbünlü uzun bir tüfek."},
+    {"id": "GX1", "video": "chaplin", "kaynak": "gorsel", "question": "Filmde hangi şarkı çalıyor, adı ne?", "answerable": false,
+     "gold": [], "keywords": [],
+     "reference": "Görüntüden şarkının adı bilinemez: bulunamadı."},
+    {"id": "GX2", "video": "x59", "kaynak": "gorsel", "question": "Uçağın test pilotunun adı ne?", "answerable": false,
+     "gold": [], "keywords": [],
+     "reference": "Videoda geçmiyor: bulunamadı."}
   ]
 }
