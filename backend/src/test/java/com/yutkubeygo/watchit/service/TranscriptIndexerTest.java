@@ -1,6 +1,7 @@
 package com.yutkubeygo.watchit.service;
 
 import com.yutkubeygo.watchit.entity.TranscriptSegment;
+import com.yutkubeygo.watchit.entity.VisualSegment;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -10,23 +11,31 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-//TranscriptIndexer: önce videonun eski parçalarını siler, sonra her parçayı videoId/start/end bilgisiyle yazar.
-//Gerçek Gemini yerine sahte VectorStore kullanılır.
+//TranscriptIndexer: önce videonun aynı türdeki eski parçalarını siler (konuşma ya da görüntü; öbür tür kalır),
+//sonra her parçayı videoId/start/end/source bilgisiyle yazar. Gerçek Gemini yerine sahte VectorStore kullanılır.
 @ExtendWith(MockitoExtension.class)
 class TranscriptIndexerTest {
 
+    private static final String DELETE_SQL = "DELETE FROM vector_store WHERE video_id = ?";
+
     @Mock
     private VectorStore vectorStore;
+
+    @Mock
+    private JdbcTemplate jdbcTemplate;
 
     @InjectMocks
     private TranscriptIndexer indexer;
@@ -46,15 +55,17 @@ class TranscriptIndexerTest {
     {
         int count = indexer.index(5L, List.of(seg(0, 20, "Merhaba."), seg(20, 50, "Bugün menemen yapacağız.")));
 
-        InOrder order = inOrder(vectorStore);
-        order.verify(vectorStore).delete("videoId == 5");
+        InOrder order = inOrder(jdbcTemplate, vectorStore);
+        //Yalnız konuşma parçaları silinir
+        order.verify(jdbcTemplate).update(contains(DELETE_SQL), eq(5L), eq(TranscriptIndexer.SPEECH));
         ArgumentCaptor<List<Document>> captor = ArgumentCaptor.forClass(List.class);
         order.verify(vectorStore).add(captor.capture());
 
         assertThat(count).isEqualTo(1);
         Document doc = captor.getValue().getFirst();
         assertThat(doc.getText()).isEqualTo("Merhaba. Bugün menemen yapacağız.");
-        assertThat(doc.getMetadata()).containsEntry("videoId", 5L).containsEntry("start", 0.0).containsEntry("end", 50.0);
+        assertThat(doc.getMetadata()).containsEntry("videoId", 5L).containsEntry("start", 0.0).containsEntry("end", 50.0)
+                .containsEntry("source", TranscriptIndexer.SPEECH);
     }
 
     @Test
@@ -62,7 +73,25 @@ class TranscriptIndexerTest {
     {
         assertThat(indexer.index(5L, List.of())).isZero();
 
-        verify(vectorStore).delete("videoId == 5");
+        verify(jdbcTemplate).update(contains(DELETE_SQL), eq(5L), eq(TranscriptIndexer.SPEECH));
         verify(vectorStore, never()).add(anyList());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void visualChunksReplaceOnlyVisual()
+    {
+        VisualSegment v = new VisualSegment();
+        v.setStartSeconds(0.0);
+        v.setEndSeconds(20.0);
+        v.setText("Bir mutfak.");
+
+        indexer.indexVisual(5L, List.of(v));
+
+        verify(jdbcTemplate).update(contains(DELETE_SQL), eq(5L), eq(TranscriptIndexer.VISUAL));
+        verify(jdbcTemplate, never()).update(anyString(), eq(5L), eq(TranscriptIndexer.SPEECH));
+        ArgumentCaptor<List<Document>> captor = ArgumentCaptor.forClass(List.class);
+        verify(vectorStore).add(captor.capture());
+        assertThat(captor.getValue().getFirst().getMetadata()).containsEntry("source", TranscriptIndexer.VISUAL);
     }
 }

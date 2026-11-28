@@ -28,10 +28,13 @@ public class TranscriptService {
     private final VideoTranscriptRepository transcriptRepository;
     private final TranscriptSegmentRepository segmentRepository;
     private final TranscriptWorker worker;
+    private final com.yutkubeygo.watchit.repository.VisualSegmentRepository visualSegmentRepository;
 
     public TranscriptService(VideoRepository videoRepository, VideoTranscriptRepository transcriptRepository,
-                             TranscriptSegmentRepository segmentRepository, TranscriptWorker worker)
+                             TranscriptSegmentRepository segmentRepository, TranscriptWorker worker,
+                             com.yutkubeygo.watchit.repository.VisualSegmentRepository visualSegmentRepository)
     {
+        this.visualSegmentRepository = visualSegmentRepository;
         this.videoRepository = videoRepository;
         this.transcriptRepository = transcriptRepository;
         this.segmentRepository = segmentRepository;
@@ -46,15 +49,18 @@ public class TranscriptService {
 
         VideoTranscript transcript = transcriptRepository.findByVideoId(videoId).orElse(null);
         if(transcript == null)
-            return new TranscriptResponseDto(videoId, "NOT_STARTED", null, null, null, List.of());
+            return new TranscriptResponseDto(videoId, "NOT_STARTED", null, null, null, List.of(), null, 0);
 
         List<TranscriptResponseDto.Segment> segments = transcript.getStatus() != TranscriptStatus.READY ? List.of()
                 : segmentRepository.findByVideoIdOrderByStartSecondsAsc(videoId).stream()
                     .map(s -> new TranscriptResponseDto.Segment(s.getStartSeconds(), s.getEndSeconds(), s.getText()))
                     .toList();
 
+        TranscriptStatus visual = transcript.getVisualStatus();
         return new TranscriptResponseDto(videoId, transcript.getStatus().name(), transcript.getLanguage(),
-                transcript.getErrorMessage(), transcript.getUpdatedAt(), segments);
+                transcript.getErrorMessage(), transcript.getUpdatedAt(), segments,
+                visual == null ? null : visual.name(),
+                visual == TranscriptStatus.READY ? visualSegmentRepository.countByVideoId(videoId) : 0);
     }
 
     //POST /videos/{id}/transcript: yalnız video sahibi (403); zaten sıradaysa ya da işleniyorsa 409; video yoksa null (404)

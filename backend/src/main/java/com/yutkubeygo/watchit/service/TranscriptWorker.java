@@ -30,11 +30,14 @@ public class TranscriptWorker {
     private final TranscriptIndexer indexer;
     private final TranscriptSummarizer summarizer;
     private final ChapterService chapterService;
+    private final VisualTranscriptService visualService;
 
     public TranscriptWorker(VideoTranscriptRepository transcriptRepository, TranscriptSegmentRepository segmentRepository,
                             TranscriptionClient transcriptionClient, TransactionTemplate transactionTemplate,
-                            TranscriptIndexer indexer, TranscriptSummarizer summarizer, ChapterService chapterService)
+                            TranscriptIndexer indexer, TranscriptSummarizer summarizer, ChapterService chapterService,
+                            VisualTranscriptService visualService)
     {
+        this.visualService = visualService;
         this.chapterService = chapterService;
         this.transcriptRepository = transcriptRepository;
         this.segmentRepository = segmentRepository;
@@ -118,6 +121,8 @@ public class TranscriptWorker {
         {
             log.warn("Bölümler çıkarılamadı: video {}: {}", videoId, e.getMessage());
         }
+        //Görsel transkript ayrı kuyrukta: sahne kareleri + Gemini açıklamaları (konuşmasız videoda soru-cevap bununla çalışır)
+        visualService.start(videoId);
     }
 
     //Özellik sonradan eklendi: özeti olmayan hazır transkriptler için açılışta çağrılır

@@ -164,6 +164,11 @@ class QuestionServiceTest {
         //Dakika yoksa "video" etiketi tutmaz (parça verilmiş olsa bile)
         assertThat(QuestionService.withBasis("[VIDEO] Uydurma.", List.of()).found()).isFalse();
         assertThat(QuestionService.withBasis("[VIDEO] Üzgünüm, şifre veremem.", SOURCES).found()).isFalse();
+        //Dakika aralık ya da liste olarak yazılsa da videodan sayılır (28 Kasım: "(00:42 - 01:28)" genel sanılıyordu)
+        assertThat(QuestionService.withBasis("[VIDEO] Skylab'den bahsediliyor (00:42 - 01:28).", SOURCES).found()).isTrue();
+        assertThat(QuestionService.withBasis("[VIDEO] İki kez geçiyor (01:47, 03:19).", SOURCES).found()).isTrue();
+        //Paranteziz saat ya da sayı dakika sayılmaz
+        assertThat(QuestionService.withBasis("[VIDEO] Saat 10:30 dedi.", SOURCES).found()).isFalse();
     }
 
     @Test

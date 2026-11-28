@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles, CircleAlert, FileText, LogIn, ArrowUp, Film, Globe, Layers } from 'lucide-react';
+import { Sparkles, CircleAlert, FileText, LogIn, ArrowUp, Film, Globe, Layers, Eye } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { askVideo, getTranscript, requestTranscript } from '../services/transcriptService';
 import { LinesSkeleton } from './Skeleton';
@@ -10,6 +10,8 @@ import './AskVideoPanel.css';
 const POLL_MS = 5000;
 const MAX_QUESTION = 500;
 const SUGGESTIONS = ['Bu video ne anlatıyor?', 'Başında ne oluyor?', 'Sonunda ne oluyor?'];
+//Konuşmasız video: sorular görüntü açıklamalarından cevaplanır
+const VISUAL_SUGGESTIONS = ['Bu videoda neler oluyor?', 'Başında ne görünüyor?', 'Sonunda ne oluyor?'];
 
 //"04:59" -> 299 saniye
 function toSeconds(clock) {
@@ -107,7 +109,16 @@ const BASIS = {
   VIDEO: { icon: Film, text: 'Videodan' },
   MIXED: { icon: Layers, text: 'Video + genel bilgi' },
   GENERAL: { icon: Globe, text: 'Genel bilgi' },
+  //Backend'in değil ekranın etiketi: videodan gelen cevabın bütün kaynakları görüntü açıklamasıysa
+  VISUAL: { icon: Eye, text: 'Görüntüden' },
 };
+
+//Cevabın etiketi: videoya dayanan cevabın kaynaklarının hepsi sahne açıklamasıysa "Görüntüden"
+function basisOf(item) {
+  const sources = item.sources || [];
+  if (item.basis === 'VIDEO' && sources.length > 0 && sources.every((s) => s.kind === 'VISUAL')) return 'VISUAL';
+  return item.basis;
+}
 
 //Tek soru-cevap: sağda soru, solda düşünüyor baloncuğu ya da (yazılarak gelen) cevap
 function MessagePair({ item, onSeek, onTyped }) {
@@ -127,19 +138,22 @@ function MessagePair({ item, onSeek, onTyped }) {
             ) : (
               <TypingAnswer text={item.answer} animate={!item.typed} onSeek={onSeek} onDone={item.typed ? undefined : onTyped} />
             )}
-            {item.typed && BASIS[item.basis] && (
-              <span className={`ask-basis ask-fade ask-basis-${item.basis.toLowerCase()}`}>
-                {(() => { const Icon = BASIS[item.basis].icon; return <Icon size={13} aria-hidden="true" />; })()}
-                {BASIS[item.basis].text}
+            {item.typed && BASIS[basisOf(item)] && (
+              <span className={`ask-basis ask-fade ask-basis-${basisOf(item).toLowerCase()}`}>
+                {(() => { const Icon = BASIS[basisOf(item)].icon; return <Icon size={13} aria-hidden="true" />; })()}
+                {BASIS[basisOf(item)].text}
               </span>
             )}
             {item.typed && item.sources?.length > 0 && (
               <div className="ask-sources ask-fade">
                 <span className="ask-sources-label">Videoda:</span>
                 {/* Backend benzerlik sırasıyla verir; ekranda zaman sırası daha okunur */}
+                {/* Görüntü açıklamasından gelen dakika göz simgesiyle: "orada şu görünüyor" */}
                 {[...item.sources].sort((a, b) => a.start - b.start).map((s) => (
-                  <button key={s.start} type="button" className="ask-time" onClick={() => onSeek(s.start)}
-                    title={s.text} aria-label={`Videoda ${toClock(s.start)} anına git`}>
+                  <button key={`${s.kind}-${s.start}`} type="button" className="ask-time" onClick={() => onSeek(s.start)}
+                    title={s.kind === 'VISUAL' ? `Görüntü: ${s.text}` : s.text}
+                    aria-label={`${s.kind === 'VISUAL' ? 'Görüntüde' : 'Videoda'} ${toClock(s.start)} anına git`}>
+                    {s.kind === 'VISUAL' && <Eye size={12} aria-hidden="true" />}
                     {toClock(s.start)}
                   </button>
                 ))}
@@ -195,8 +209,11 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
 
   const status = transcript?.status;
   const isWorking = status === 'PENDING' || status === 'PROCESSING';
-  //Transkript hazır ama videoda konuşma yoksa (sessiz film, yalnız müzik) soru sorulacak bir şey yok
   const speechCount = transcript?.segments ? transcript.segments.length : 0;
+  //Görsel transkript (sahne açıklamaları): konuşmasız videoda (sessiz film, yalnız müzik) soru-cevap bununla çalışır
+  const visualCount = transcript?.visualCount || 0;
+  const visualWorking = transcript?.visualStatus === 'PENDING' || transcript?.visualStatus === 'PROCESSING';
+  const silent = status === 'READY' && speechCount === 0;
 
   //Transkript durumunu oku; hazırlanıyorsa birkaç saniyede bir yeniden oku
   useEffect(() => {
@@ -210,7 +227,10 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
         if (ignore) return;
         setTranscript(data);
         setLoadError(false);
-        let waiting = data.status === 'PENDING' || data.status === 'PROCESSING'
+        //Konuşmasız videoda sahneler incelenirken de beklenir: bitince soru kutusu açılır
+        const silentVisualWorking = data.status === 'READY' && !(data.segments?.length > 0)
+          && (data.visualStatus === 'PENDING' || data.visualStatus === 'PROCESSING');
+        let waiting = data.status === 'PENDING' || data.status === 'PROCESSING' || silentVisualWorking
           || (data.status === 'NOT_STARTED' && videoProcessing);
         if (!waiting && data.status === 'NOT_STARTED' && grace > 0) {
           grace -= 1;
@@ -310,13 +330,20 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
         )}
       />
     );
-  } else if (speechCount === 0) {
+  } else if (silent && visualWorking) {
+    body = (
+      <p className="ask-hint" role="status">
+        <span className="ask-spinner" aria-hidden="true" />
+        Bu videoda konuşma yok; sahneler inceleniyor. Bitince görüntülere bakarak sorularını cevaplayabilirim.
+      </p>
+    );
+  } else if (silent && visualCount === 0) {
     body = (
       <EmptyState
         compact
         icon={FileText}
         title="Bu videoda konuşma yok"
-        text="Soru-cevap videodaki konuşmalardan çalışır. Bu video sessiz ya da yalnız müzik içeriyor, sorulacak bir şey bulunamadı."
+        text="Bu video sessiz ya da yalnız müzik içeriyor, sahneleri de incelenemedi. Daha sonra tekrar bak."
       />
     );
   } else if (!user) {
@@ -325,7 +352,7 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
         compact
         icon={LogIn}
         title="Soru sormak için giriş yap"
-        text="Giriş yapınca videonun konuşmalarına dayanarak sorularını cevaplar, ilgili dakikayı gösterir."
+        text="Giriş yapınca videodaki konuşma ve görüntülere dayanarak sorularını cevaplar, ilgili dakikayı gösterir."
       />
     );
   } else {
@@ -338,7 +365,11 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
           <li className="ask-msg ask-msg-bot">
             <span className="ask-avatar" aria-hidden="true"><Sparkles size={16} /></span>
             <div className="ask-bubble ask-bubble-bot">
-              <p>Merhaba! Bu videoyla ilgili sorularını videodaki konuşmalara dayanarak cevaplarım; cevaptaki dakikalara tıklarsan video oraya atlar. Konuyla ilgili genel sorularını da sorabilirsin.</p>
+              <p>
+                {silent
+                  ? 'Merhaba! Bu videoda konuşma yok; sorularını sahnelere bakarak cevaplarım. Cevaptaki dakikalara tıklarsan video oraya atlar.'
+                  : 'Merhaba! Bu videoyla ilgili sorularını videodaki konuşmalara ve görüntülere dayanarak cevaplarım; cevaptaki dakikalara tıklarsan video oraya atlar. Konuyla ilgili genel sorularını da sorabilirsin.'}
+              </p>
             </div>
           </li>
           {history.map((item) => (
@@ -348,13 +379,13 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
 
         {askError && <p className="form-error" role="alert">{askError}</p>}
         {/* Birkaç cümlelik transkript çoğunlukla şarkı sözüdür: soru sorulabilir ama cevap bulunamayabilir */}
-        {speechCount > 0 && speechCount < 8 && history.length === 0 && (
+        {speechCount > 0 && speechCount < 8 && visualCount === 0 && history.length === 0 && (
           <p className="ask-hint">Bu videoda çok az konuşma var (çoğu müzik); birçok soruya cevap bulunamayabilir.</p>
         )}
 
         {history.length === 0 && (
           <div className="ask-suggestions">
-            {SUGGESTIONS.map((s) => (
+            {(silent ? VISUAL_SUGGESTIONS : SUGGESTIONS).map((s) => (
               <button key={s} type="button" className="ask-chip" onClick={() => ask(s)} disabled={isAsking}>{s}</button>
             ))}
           </div>
@@ -372,7 +403,7 @@ export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessin
           </button>
         </form>
         {inputError && <p id="ask-input-error" className="form-error">{inputError}</p>}
-        <p className="ask-note">Cevaplar yapay zekâ ile videodaki konuşmalardan üretilir, hatalı olabilir.</p>
+        <p className="ask-note">Cevaplar yapay zekâ ile videodaki konuşma ve görüntülerden üretilir, hatalı olabilir.</p>
       </>
     );
   }

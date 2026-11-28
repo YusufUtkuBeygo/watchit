@@ -9,6 +9,9 @@ başlangıç/bitiş saniyeleriyle döndürür.
 (saniyeler), değilse yeniden kodlanır (dakikalar). Dönüşmüş dosya cevap olarak döner; MinIO'ya Spring yazar
 (bu servis MinIO şifresini bilmez, yalnız herkese açık adresten okur).
 
+/scenes: görsel transkript için sahne kareleri: görüntü belirgin değişince (sahne geçişi) ve en geç her
+SCENE_MAX_GAP saniyede bir kare; zaman listesiyle birlikte tek zip.
+
 /hls: videoyu çoklu kalite HLS'ye çevirir (720/480/360/240p, 4 sn'lik parçalar + master.m3u8); hepsi tek zip döner.
 Her iş türünden aynı anda tek video işlenir (kilit): işlemci boğulmasın, sıradakiler bekler.
 """
@@ -111,6 +114,15 @@ def transcribe(request: TranscribeRequest):
 
             # 1) Videoyu indir (parça parça, belleğe tamamını almadan)
             download(request.url, video_path)
+
+            # Ses kanalı hiç yoksa (sessiz kayıt, ekran kaydı) hata değil: konuşma yok, boş transkript.
+            # Böylece video yine "hazır" olur ve soru-cevap görüntü açıklamalarıyla çalışabilir
+            info_probe = probe(video_path)
+            if not any(st.get("codec_type") == "audio" for st in info_probe.get("streams", [])):
+                duration = float(info_probe.get("format", {}).get("duration") or 0)
+                log.info("Ses kanalı yok: boş transkript (%.0f sn video)", duration)
+                return TranscribeResponse(language="und", duration=round(duration, 2),
+                                          seconds_taken=round(time.time() - started, 1), segments=[])
 
             # 2) Sesi ayır: 16 kHz tek kanal (Whisper'ın beklediği biçim), en fazla MAX_SECONDS
             result = subprocess.run(
@@ -284,6 +296,76 @@ def frames(request: FramesRequest):
                         raise HTTPException(status_code=422, detail="Kare çıkarılamadı.")
                     z.write(output, f"{i:03d}.jpg")
             log.info("Bölüm kareleri çıkarıldı: %d kare", len(request.times))
+            os.remove(source)
+            return FileResponse(zip_path, media_type="application/zip", background=BackgroundTask(shutil.rmtree, tmp, True))
+        except Exception:
+            shutil.rmtree(tmp, True)
+            raise
+
+
+class ScenesRequest(BaseModel):
+    url: str
+    max_frames: int = 40
+
+
+SCENE_THRESHOLD = float(os.getenv("SCENE_THRESHOLD", "0.3"))  # 0-1: görüntünün ne kadarı değişince yeni sahne
+SCENE_MIN_GAP = float(os.getenv("SCENE_MIN_GAP", "3"))       # hızlı kurguda her kesmeden kare almasın
+SCENE_MAX_GAP = float(os.getenv("SCENE_MAX_GAP", "20"))      # uzun tek sahnede de en geç bu kadar saniyede bir kare
+SCENE_FRAME_HEIGHT = 480                                     # açıklama için biraz daha net (bölüm karesi 360)
+
+
+@app.post("/scenes")
+def scenes(request: ScenesRequest):
+    """Görsel transkript için sahne kareleri. Video baştan sona bir kez çözülür; ffmpeg'in sahne değişimi
+    puanına (scene) göre kare seçilir: ilk kare, görüntü belirgin değişince (en az SCENE_MIN_GAP sn arayla)
+    ve hiç değişmese de en geç SCENE_MAX_GAP sn'de bir. Kare sayısı max_frames'i aşarsa eşit aralıkla seyreltilir.
+    Cevap: 000.jpg, 001.jpg... + times.json (her karenin saniyesi) + duration."""
+    if request.max_frames < 1 or request.max_frames > 200:
+        raise HTTPException(status_code=422, detail="max_frames 1-200 arası olmalı.")
+    with thumbnail_lock:
+        tmp = tempfile.mkdtemp()
+        try:
+            source = os.path.join(tmp, "kaynak")
+            download(request.url, source)
+            info = probe(source)
+            if not any(st.get("codec_type") == "video" for st in info.get("streams", [])):
+                raise HTTPException(status_code=422, detail="Dosyada görüntü yok.")
+            duration = float(info.get("format", {}).get("duration") or 0)
+
+            frames_dir = os.path.join(tmp, "kareler")
+            os.makedirs(frames_dir)
+            # select: seçilen karenin zamanını showinfo yazar (pts_time). Tek tırnak, ifadedeki virgülleri korur
+            select = (f"select='isnan(prev_selected_t)"
+                      f"+gte(t-prev_selected_t,{SCENE_MAX_GAP})"
+                      f"+gt(scene,{SCENE_THRESHOLD})*gte(t-prev_selected_t,{SCENE_MIN_GAP})'")
+            result = subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "info", "-y", "-t", str(MAX_SECONDS), "-i", source,
+                 "-vf", f"{select},showinfo,scale=-2:'min({SCENE_FRAME_HEIGHT},ih)'",
+                 "-fps_mode", "vfr", "-q:v", "4", os.path.join(frames_dir, "%05d.jpg")],
+                capture_output=True, text=True)
+            if result.returncode != 0:
+                log.warning("Sahne kareleri çıkarılamadı: %s", result.stderr[-300:])
+                raise HTTPException(status_code=422, detail="Sahne kareleri çıkarılamadı.")
+            times = [float(line.split("pts_time:")[1].split()[0])
+                     for line in result.stderr.splitlines() if "Parsed_showinfo" in line and "pts_time:" in line]
+            files = sorted(os.listdir(frames_dir))
+            count = min(len(times), len(files))
+            if count == 0:
+                raise HTTPException(status_code=422, detail="Videodan kare alınamadı.")
+            # Fazlaysa eşit aralıkla seyrelt (ilk ve son kare kalır)
+            picked = list(range(count))
+            if count > request.max_frames:
+                step = (count - 1) / (request.max_frames - 1) if request.max_frames > 1 else count
+                picked = sorted({round(i * step) for i in range(request.max_frames)})
+
+            zip_path = os.path.join(tmp, "sahneler.zip")
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
+                for n, i in enumerate(picked):
+                    z.write(os.path.join(frames_dir, files[i]), f"{n:03d}.jpg")
+                z.writestr("times.json", json.dumps({"duration": round(duration, 2),
+                                                     "times": [round(times[i], 2) for i in picked]}))
+            log.info("Sahne kareleri: %d bulundu, %d gönderildi (%.0f sn video)", count, len(picked), duration)
+            shutil.rmtree(frames_dir, True)
             os.remove(source)
             return FileResponse(zip_path, media_type="application/zip", background=BackgroundTask(shutil.rmtree, tmp, True))
         except Exception:

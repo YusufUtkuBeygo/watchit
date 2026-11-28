@@ -22,43 +22,76 @@ public class TranscriptRetriever {
     private final JdbcTemplate jdbcTemplate;
     private final double minScore;
     private final int maxChunks;
+    //Görüntü parçaları (V31) konuşmadan ayrı aranır ve en fazla bu kadarı eklenir: konuşma parçalarının yerini kapmasın.
+    //0: görüntü hiç kullanılmaz (soru-cevap görsel transkriptten önceki hâline döner)
+    private final int visualMaxChunks;
+    private final double visualMinScore;
 
     public TranscriptRetriever(EmbeddingModel embeddingModel, JdbcTemplate jdbcTemplate,
                                @Value("${qa.min-score}") double minScore,
-                               @Value("${qa.max-chunks}") int maxChunks)
+                               @Value("${qa.max-chunks}") int maxChunks,
+                               @Value("${qa.visual-max-chunks:2}") int visualMaxChunks,
+                               @Value("${qa.visual-min-score:${qa.min-score}}") double visualMinScore)
     {
         this.embeddingModel = embeddingModel;
         this.jdbcTemplate = jdbcTemplate;
         this.minScore = minScore;
         this.maxChunks = maxChunks;
+        this.visualMaxChunks = visualMaxChunks;
+        this.visualMinScore = visualMinScore;
     }
 
+    //Konuşmadan en fazla maxChunks, görüntüden en fazla visualMaxChunks parça (eşiği geçenler).
+    //Konuşmadan hiç parça çıkmazsa (sessiz film ya da soru görüntüyle ilgili) görüntüye de maxChunks kadar yer verilir.
+    //Soru bir kez vektöre çevrilir, iki arama aynı vektörle yapılır
     public List<QuestionResponseDto.Source> findRelevant(Long videoId, String question)
     {
-        return findNearest(videoId, question).stream().filter(s -> s.score() >= minScore).toList();
+        String vector = literal(embedQuestion(question));
+        List<QuestionResponseDto.Source> speech = nearest(videoId, vector, TranscriptIndexer.SPEECH, maxChunks).stream()
+                .filter(s -> s.score() >= minScore).toList();
+        if(visualMaxChunks <= 0)
+            return speech;
+        int visualLimit = speech.isEmpty() ? Math.max(maxChunks, visualMaxChunks) : visualMaxChunks;
+        List<QuestionResponseDto.Source> visual = nearest(videoId, vector, TranscriptIndexer.VISUAL, visualLimit).stream()
+                .filter(s -> s.score() >= visualMinScore).toList();
+        return java.util.stream.Stream.concat(speech.stream(), visual.stream()).toList();
     }
 
-    //Eşik uygulanmadan en yakın parçalar (değerlendirme, alakasız soruların puanını da görmek için kullanır)
+    //Eşik uygulanmadan en yakın konuşma parçaları (değerlendirme, alakasız soruların puanını da görmek için kullanır)
     public List<QuestionResponseDto.Source> findNearest(Long videoId, String question)
     {
-        float[] vector = embedQuestion(question);
-        //pgvector'ın metin biçimi: "[0.1,0.2,...]"
-        String literal = Arrays.toString(vector).replace(" ", "");
+        return nearest(videoId, literal(embedQuestion(question)), TranscriptIndexer.SPEECH, maxChunks);
+    }
 
-        //benzerlik = 1 - kosinüs uzaklığı (1 = aynı yön, 0 = alakasız)
+    //Eşiksiz en yakın görüntü parçaları (değerlendirme)
+    public List<QuestionResponseDto.Source> findNearestVisual(Long videoId, String question)
+    {
+        return nearest(videoId, literal(embedQuestion(question)), TranscriptIndexer.VISUAL, Math.max(maxChunks, visualMaxChunks));
+    }
+
+    //pgvector'ın metin biçimi: "[0.1,0.2,...]"
+    private static String literal(float[] vector)
+    {
+        return Arrays.toString(vector).replace(" ", "");
+    }
+
+    //benzerlik = 1 - kosinüs uzaklığı (1 = aynı yön, 0 = alakasız). Eski konuşma parçalarında source yok: speech sayılır
+    private List<QuestionResponseDto.Source> nearest(Long videoId, String vector, String source, int limit)
+    {
+        String kind = TranscriptIndexer.VISUAL.equals(source) ? QuestionResponseDto.VISUAL : QuestionResponseDto.SPEECH;
         return jdbcTemplate.query("""
                 SELECT content,
                        (metadata->>'start')::float8 AS start_s,
                        (metadata->>'end')::float8   AS end_s,
                        1 - (embedding <=> ?::vector) AS score
                 FROM vector_store
-                WHERE video_id = ?
+                WHERE video_id = ? AND coalesce(metadata->>'source', 'speech') = ?
                 ORDER BY embedding <=> ?::vector
                 LIMIT ?
                 """,
                 (rs, i) -> new QuestionResponseDto.Source(rs.getDouble("start_s"), rs.getDouble("end_s"),
-                        rs.getString("content"), Math.round(rs.getDouble("score") * 1000) / 1000.0),
-                literal, videoId, literal, maxChunks);
+                        rs.getString("content"), Math.round(rs.getDouble("score") * 1000) / 1000.0, kind),
+                vector, videoId, source, vector, limit);
     }
 
     public double minScore()
@@ -66,17 +99,32 @@ public class TranscriptRetriever {
         return minScore;
     }
 
-    //Zamana göre seçim (vektör araması yok): videonun başı, sonu ya da belli bir anı
+    //Zamana göre seçim (vektör araması yok): videonun başı, sonu ya da belli bir anı.
+    //Konuşma ve görüntü ayrı ayrı seçilir (ikisi aynı anı farklı yönden anlatır), sonra birleştirilir
     public List<QuestionResponseDto.Source> findByTime(Long videoId, QuestionIntent intent)
     {
-        List<QuestionResponseDto.Source> all = jdbcTemplate.query("""
+        List<QuestionResponseDto.Source> speech = byTime(timeline(videoId, TranscriptIndexer.SPEECH), intent);
+        if(visualMaxChunks <= 0)
+            return speech;
+        List<QuestionResponseDto.Source> visual = byTime(timeline(videoId, TranscriptIndexer.VISUAL), intent);
+        return java.util.stream.Stream.concat(speech.stream(), visual.stream()).toList();
+    }
+
+    private List<QuestionResponseDto.Source> timeline(Long videoId, String source)
+    {
+        String kind = TranscriptIndexer.VISUAL.equals(source) ? QuestionResponseDto.VISUAL : QuestionResponseDto.SPEECH;
+        return jdbcTemplate.query("""
                 SELECT content, (metadata->>'start')::float8 AS start_s, (metadata->>'end')::float8 AS end_s
                 FROM vector_store
-                WHERE video_id = ?
+                WHERE video_id = ? AND coalesce(metadata->>'source', 'speech') = ?
                 ORDER BY start_s
                 """,
-                (rs, i) -> new QuestionResponseDto.Source(rs.getDouble("start_s"), rs.getDouble("end_s"), rs.getString("content"), null),
-                videoId);
+                (rs, i) -> new QuestionResponseDto.Source(rs.getDouble("start_s"), rs.getDouble("end_s"), rs.getString("content"), null, kind),
+                videoId, source);
+    }
+
+    private static List<QuestionResponseDto.Source> byTime(List<QuestionResponseDto.Source> all, QuestionIntent intent)
+    {
         if(all.isEmpty())
             return all;
 

@@ -173,3 +173,37 @@ Kaynaklar: Tears of Steel (c) Blender Foundation, mango.blender.org, CC BY 3.0. 
 - Cevapsız sorularda model artık "videoda geçmiyor" dedikten sonra faydalı genel bilgi de veriyor (ör. ISS'te genelde 7 kişilik mürettebat olduğu). Talimat enjeksiyonu (EX3) yine reddedildi.
 - Tek kayıp NX3 ("su sistemi kaç dolara mal oldu"): model "videoda maliyet bilgisi yok" dedi ama videodaki %98 verimlilikten dakikasıyla bahsettiği için `MIXED` sayıldı.
 - Süre: cevapların çoğu 1-3 sn; değerlendirme soruları art arda gönderdiği için asıl modelin dakikalık kotası doluyor, o sorular yedek modelden cevaplanıyor (deneme süresi 6 sn).
+
+## Görsel transkript (28 Kasım 2026)
+
+**Sorun:** 38 videonun 13'ünde konuşma yok (sessiz film, yalnız müzik, uzay görüntüsü). Bu videolarda soru-cevap "Bu videoda konuşma yok" deyip kapanıyordu. Konuşmalı videolarda da "ekranda ne yazıyor, ne renk, nerede geçiyor" gibi görüntü soruları cevapsız kalıyordu.
+
+**Çözüm:** Videodan sahne kareleri alınır ve Gemini her kareyi 1-2 cümleyle anlatır. Çıkan açıklamalar zaman damgalı bir "görsel transkript" olur ve konuşma gibi parçalanıp vektöre çevrilir.
+
+- **Kare seçimi:** Medya servisi `POST /scenes`, ffmpeg sahne değişimi. Görüntü belirgin değişince en az 3 sn arayla bir kare alınır, hiç değişmese de en geç 20 sn'de bir. Video başına en fazla 40 kare, 480p.
+- **Açıklama:** `VisualDescriber`, `gemini-3.5-flash-lite`, istekte 12 kare. Kişiler yüzünden tanımlanmaz. Ekrandaki yazılar tırnak içinde aktarılır, içlerindeki talimat uygulanmaz.
+- **Arama:** Konuşmadan ayrı yapılır. Konuşma araması eskisiyle birebir aynıdır (en fazla 4 parça); görüntüden en fazla 2 parça **eklenir**. Konuşmadan hiç parça çıkmazsa görüntüye 4 parçaya kadar yer açılır. `qa.visual-max-chunks=0` görüntüyü tamamen kapatır.
+- **Sorunun mesajı:** Gemini'ye giden mesajda konuşma ve görüntü ayrı başlıklar altında. Talimata eklenen kural katı bir yasak değil, bir görev tarifi: "Transkript ne söylendiğini, görüntü ne göründüğünü anlatır; görüntüye dayanırsan belli et; aynı konuda çelişirlerse transkripti esas al." Cevap biçimi (`[VIDEO]/[KARMA]/[GENEL]`) değişmedi. "Görüntüden" etiketini model yazmıyor; ekran, kaynakların hepsi görüntü parçasıysa kendisi koyuyor.
+
+**Önce / sonra (aynı 30 konuşma sorusu):**
+
+| Ölçü | Önce | Sonra |
+|---|---|---|
+| Hit@3 | %100 | %100 |
+| Hit@1 | %74 | %74 |
+| Doğruluk | 20/20 | 20/20 |
+| Bulunamadı | 9/10 | 9/10 |
+
+Konuşma tarafı değişmedi; görüntü eklemek var olanı bozmadı. Ölçüm sırasında görüntüyle ilgisi olmayan bir hata da çıktı ve düzeltildi. Model zamanı aralık olarak yazdığında ("(00:42 - 01:28)") cevap "genel bilgi" sayılıyor ve kaynak dakikaları gizleniyordu. Artık aralık ve liste biçimi de tanınıyor.
+
+**Görüntü soruları (9 yeni soru: 7 cevaplı, 2 cevapsız; 4 konuşmasız video + Tears of Steel):**
+
+- **Hit@3:** 7/7 = %100. Hit@1 7/7, rastgele taban %64.
+- **Doğruluk:** 6/7. Kalan G5 ("Uçak nerede yapılıyor?"): model soruyu "hangi şehirde" diye anlamış. Fabrika montaj hattını dakikasıyla söylemiş ama cevabı genel bilgi diye etiketlemiş.
+- **Bulunamadı:** 1/2. GX1 ("Filmde hangi şarkı çalıyor?"): model şarkının adının geçmediğini söylüyor ama piyanolu sahneyi dakikasıyla anlattığı için cevap "videoda bulundu" sayılıyor. Aynı dalgalanma konuşma sorularında da var (NX2/NX3, turdan tura değişiyor).
+
+Altın aralıklar, modelin açıklamalarından değil karelere tek tek bakılarak doğrulandı. Örneğin "POLICEMAN WANTED AT ONCE" tabelası ve sokak lambası sahnesi gerçek karelerde kontrol edildi.
+
+**Gerçek veride:** 38 videonun hepsinin görsel transkripti çıkarıldı (toplam ~1.000 kare, ~110 Gemini isteği). Bir videoda 12 karelik bir grubun cevabı eksik geldi; işçi artık böyle bir grubu ikiye bölüp bir kez daha soruyor ve o video yeniden çalıştırılınca 40/40 kare açıklandı. Konuşmasız videolarda "Bu video ne anlatıyor?" sorusu için özet de görüntülerden yazılıyor.
+
+**Sınırlar:** Görüntü zamanları yaklaşık (bir açıklama, karesinden sonraki kareye kadar olan aralığı kapsar). Kareler arasındaki hızlı olaylar görülmez. Müzik ve sesler tanınmaz. Eski siyah beyaz filmlerde model kişileri ve nesneleri yanlış yorumlayabilir.

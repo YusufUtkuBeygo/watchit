@@ -63,6 +63,12 @@
   transition: background-color var(--dur-base);
 }
 
+/* Görüntü açıklamasından gelen dakika: başında küçük göz */
+.ask-time svg {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
 .ask-time:hover {
   background-color: var(--accent-soft-strong);
 }
@@ -329,6 +335,7 @@
 }
 
 .ask-basis-video,
+.ask-basis-visual,
 .ask-basis-mixed {
   color: var(--accent-text);
   background-color: var(--accent-soft);

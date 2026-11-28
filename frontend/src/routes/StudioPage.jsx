@@ -45,7 +45,12 @@ function hlsBadge(video) {
 
 function transcriptBadge(transcript) {
   const status = transcript?.status;
-  if (status === 'READY' && !(transcript.segments?.length > 0)) return { text: 'Konuşma yok', tone: 'muted', hint: 'Videoda konuşma bulunamadı; soru-cevap çalışmaz.' };
+  //Konuşmasız video: soru-cevap sahne açıklamalarıyla (görsel transkript) çalışır
+  if (status === 'READY' && !(transcript.segments?.length > 0)) {
+    if (transcript.visualCount > 0) return { text: 'Soru-cevap: görüntüden', tone: 'accent', hint: 'Videoda konuşma yok; sorular sahne açıklamalarından cevaplanır.' };
+    if (transcript.visualStatus === 'PENDING' || transcript.visualStatus === 'PROCESSING') return { text: 'Sahneler inceleniyor', tone: 'muted', hint: 'Videoda konuşma yok; sahneler açıklanınca soru sorulabilir.' };
+    return { text: 'Konuşma yok', tone: 'muted', hint: 'Videoda konuşma bulunamadı, sahneler de açıklanamadı.' };
+  }
   if (status === 'READY') return { text: 'Soru-cevap açık', tone: 'accent' };
   if (status === 'PENDING' || status === 'PROCESSING') return { text: 'Yazıya çevriliyor', tone: 'muted' };
   if (status === 'FAILED') return { text: 'Soru-cevap kapalı', tone: 'danger', hint: transcript.errorMessage };
