@@ -191,6 +191,7 @@
   --z-drawer-backdrop: 155;
   --z-drawer: 160;        /* dar ekranda sol menü */
   --z-modal: 200;
+  --z-toast: 250;        /* ekranın altındaki kısa bildirim */
   --z-skip-link: 300;
 
   /* Yerleşim */

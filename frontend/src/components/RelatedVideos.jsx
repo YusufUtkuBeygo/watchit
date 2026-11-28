@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { getVideos } from '../services/videoService';
 import { formatDuration, formatViews, timeAgo } from '../utils/format';
 import Thumbnail from './Thumbnail';
+import VideoMenu from './VideoMenu';
+import PreviewVideo from './HoverPreview';
+import useHoverPreview from '../hooks/useHoverPreview';
 import { Skeleton } from './Skeleton';
 import './RelatedVideos.css';
 
@@ -76,27 +79,40 @@ export default function RelatedVideos({ video }) {
         <ul className="related-list">
           {state.videos.map((v) => (
             <li key={v.id}>
-              <Link to={`/watch/${v.id}`} className="related-item">
-                <span className="related-thumb">
-                  <Thumbnail
-                    src={v.thumbnailUrl}
-                    title={v.title}
-                    badge={v.durationInSeconds > 0 ? formatDuration(v.durationInSeconds) : null}
-                  />
-                </span>
-                <span className="related-info">
-                  <span className="related-video-title">{v.title}</span>
-                  <span className="related-meta">{v.channelName || 'Bilinmeyen kanal'}</span>
-                  <span className="related-meta">
-                    {formatViews(v.viewCount)}
-                    {v.createdAt && ` • ${timeAgo(v.createdAt)}`}
-                  </span>
-                </span>
-              </Link>
+              <RelatedItem video={v} />
             </li>
           ))}
         </ul>
       )}
     </aside>
+  );
+}
+
+//Listedeki tek satır: kapak (üstüne gelince önizleme) + bilgiler tek link; ⋮ menüsü linkin dışında, sağ üstte
+function RelatedItem({ video: v }) {
+  const { previewHandlers, previewActive } = useHoverPreview(v);
+  return (
+    <div className="related-row">
+      <Link to={`/watch/${v.id}`} className="related-item">
+        <span className="related-thumb" {...previewHandlers}>
+          <Thumbnail
+            src={v.thumbnailUrl}
+            title={v.title}
+            badge={v.durationInSeconds > 0 ? formatDuration(v.durationInSeconds) : null}
+          >
+            {previewActive && <PreviewVideo src={v.videoUrl} />}
+          </Thumbnail>
+        </span>
+        <span className="related-info">
+          <span className="related-video-title">{v.title}</span>
+          <span className="related-meta">{v.channelName || 'Bilinmeyen kanal'}</span>
+          <span className="related-meta">
+            {formatViews(v.viewCount)}
+            {v.createdAt && ` • ${timeAgo(v.createdAt)}`}
+          </span>
+        </span>
+      </Link>
+      <VideoMenu video={v} />
+    </div>
   );
 }

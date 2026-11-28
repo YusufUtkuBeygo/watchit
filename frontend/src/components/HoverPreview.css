@@ -1,0 +1,31 @@
+/* Kapağın üstündeki sessiz önizleme: kutuyu tamamen kaplar, oynamaya başlayınca belirir */
+.hover-preview {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-color: #000;
+  transition: opacity var(--dur-base);
+  pointer-events: none;
+}
+
+.hover-preview.is-playing {
+  opacity: 1;
+}
+
+.hover-preview-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Alttaki ince ilerleme çubuğu */
+.hover-preview-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: var(--accent);
+  transform-origin: left;
+}

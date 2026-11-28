@@ -530,7 +530,7 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
 //exposeRef: sayfa oynatıcıya erişebilsin diye ("Videoya sor"daki dakikaya tıklayınca oraya sarmak için)
 //marks: "Videoya sor" cevabının kaynak aralıkları (zaman çubuğunda sarı işaret)
 //theater / onToggleTheater: sinema modu (izleme sayfasını geniş düzene alır; T tuşu da açar/kapatır)
-export default function VideoPlayer({ video, onError, exposeRef, marks = [], theater = false, onToggleTheater }) {
+export default function VideoPlayer({ video, onError, exposeRef, marks = [], theater = false, onToggleTheater, onEnded }) {
   const { user } = useAuth();
   //Kaynak ilk açılışta seçilir ve sabit kalır: izlerken arka planda HLS hazır olursa oynatıcı yarıda kesilmesin
   const [hlsSource] = useState(video.hlsUrl || null);
@@ -585,6 +585,16 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
         }
       }, 0);
     };
+  }, [mediaEl]);
+
+  //Video bitince haber ver (izleme sayfası sıradaki videoya geçer). Ref: her çizimde yeni fonksiyon gelse de dinleyici bir kez kurulur
+  const onEndedRef = useRef(onEnded);
+  useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
+  useEffect(() => {
+    if (!mediaEl) return undefined;
+    const handle = () => onEndedRef.current?.();
+    mediaEl.addEventListener('ended', handle);
+    return () => mediaEl.removeEventListener('ended', handle);
   }, [mediaEl]);
 
   //T: sinema modu (Video.js'in hazır eylemleri arasında yok; yazı alanlarında çalışmaz)

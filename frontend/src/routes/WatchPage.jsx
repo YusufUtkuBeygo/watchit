@@ -17,6 +17,8 @@ import ReportButton from '../components/ReportButton';
 import ChapterList from '../components/ChapterList';
 import AskVideoPanel from '../components/AskVideoPanel';
 import RelatedVideos from '../components/RelatedVideos';
+import QueuePanel from '../components/QueuePanel';
+import { nextInQueue } from '../services/queueService';
 import { formatViews } from '../utils/format';
 import { WatchSkeleton } from '../components/Skeleton';
 import './WatchPage.css';
@@ -51,6 +53,11 @@ function WatchPage() {
   }, [theater]);
   const { user } = useAuth();
   const navigate = useNavigate();
+  //Video bitince: açık video "Sıraya ekle" sırasındaysa sıradakine geçilir (YouTube'daki gibi)
+  const playNextInQueue = useCallback(() => {
+    const next = nextInQueue(Number(id));
+    if (next) navigate(`/watch/${next.id}`);
+  }, [id, navigate]);
   //Giriş yapanın kanalı (video onunsa düzenle/sil gösterilir)
   const [myChannelId, setMyChannelId] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -234,6 +241,7 @@ function WatchPage() {
             marks={askMarks}
             theater={theater}
             onToggleTheater={toggleTheater}
+            onEnded={playNextInQueue}
           />
           </Suspense>
         )}
@@ -332,7 +340,11 @@ function WatchPage() {
       )}
     </div>
     {/* key: başka videoya geçince liste yeniden toplanır */}
-    <RelatedVideos key={`sira-${video.id}`} video={video} />
+    {/* Yan sütun: "Sıraya ekle" ile oluşan sıra (varsa) ve sıradaki videolar */}
+    <div className="watch-side">
+      <QueuePanel currentId={video.id} />
+      <RelatedVideos key={`sira-${video.id}`} video={video} />
+    </div>
     <div className="watch-comments">
       {/* key: başka videoya geçince yorum bölümü (açık cevap kutusu dahil) sıfırdan kurulur */}
       <CommentSection key={video.id} videoId={video.id} isVideoOwner={isOwner} />

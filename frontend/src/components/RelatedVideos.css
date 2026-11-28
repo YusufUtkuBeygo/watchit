@@ -73,3 +73,20 @@
     width: 140px;
   }
 }
+
+/* Satır: link + sağ üstte ⋮ menüsü (menü linkin içinde olamaz) */
+.related-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.related-row .related-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.related-row .video-menu {
+  margin: -6px -8px 0 0;
+}

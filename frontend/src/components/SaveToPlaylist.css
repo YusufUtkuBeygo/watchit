@@ -31,7 +31,13 @@
   font-weight: var(--fw-medium);
 }
 
-.save-box ul {
+.save-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.save-picker ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

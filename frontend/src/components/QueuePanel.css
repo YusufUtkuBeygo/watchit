@@ -1,0 +1,120 @@
+/* İzleme sayfasındaki "Sıra" kutusu */
+.queue-panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background-color: var(--card-bg);
+  overflow: hidden;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.queue-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.queue-count {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-clear {
+  font-size: var(--fs-sm);
+}
+
+.queue-list {
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--space-2) 0;
+}
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  padding-right: var(--space-2);
+}
+
+.queue-item.is-current {
+  background-color: var(--accent-soft);
+}
+
+.queue-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+}
+
+.queue-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.queue-index {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-item.is-current .queue-index {
+  color: var(--accent-text);
+}
+
+.queue-thumb {
+  position: relative;
+  flex-shrink: 0;
+  width: 100px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--thumb-bg);
+}
+
+.queue-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-video-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: 1.3;
+}
+
+.queue-channel {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Çıkar düğmesi: fareli cihazda satırın üstüne gelince */
+@media (hover: hover) and (pointer: fine) {
+  .queue-remove { opacity: 0; }
+  .queue-item:hover .queue-remove,
+  .queue-remove:focus-visible { opacity: 1; }
+}
