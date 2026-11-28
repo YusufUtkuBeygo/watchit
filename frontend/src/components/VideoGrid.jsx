@@ -24,9 +24,17 @@ function VideoGrid({ selectedCategory }) {
   //Tıklanan kartın yerinde "Geri al" kutusu durur; aynı kanalın öteki kartları listeden çıkar
   const [hidden, setHidden] = useState({ videos: new Set(), channels: new Map() });
 
+  //"Geri al"dan sonra kutu kalkar: odak boşta kalmasın, geri gelen kartın ⋮ düğmesine geçsin
+  const [restoredId, setRestoredId] = useState(null);
+  useEffect(() => {
+    if (restoredId === null) return;
+    document.querySelector(`.video-card[data-video-id="${restoredId}"] .video-menu-btn`)?.focus();
+  }, [restoredId]);
+
   const notInterested = async (video) => {
     try {
       await hideVideo(video.id);
+      setRestoredId(null);
       setHidden((h) => ({ ...h, videos: new Set(h.videos).add(video.id) }));
     } catch {
       showToast('Olmadı, tekrar dene.');
@@ -41,6 +49,7 @@ function VideoGrid({ selectedCategory }) {
         next.delete(video.id);
         return { ...h, videos: next };
       });
+      setRestoredId(video.id);
     } catch {
       showToast('Geri alınamadı, tekrar dene.');
     }
@@ -49,6 +58,7 @@ function VideoGrid({ selectedCategory }) {
   const hideChannelOf = async (video) => {
     try {
       await hideChannel(video.channelId);
+      setRestoredId(null);
       setHidden((h) => ({ ...h, channels: new Map(h.channels).set(video.channelId, video.id) }));
     } catch {
       showToast('Olmadı, tekrar dene.');
@@ -63,6 +73,7 @@ function VideoGrid({ selectedCategory }) {
         next.delete(video.channelId);
         return { ...h, channels: next };
       });
+      setRestoredId(video.id);
     } catch {
       showToast('Geri alınamadı, tekrar dene.');
     }

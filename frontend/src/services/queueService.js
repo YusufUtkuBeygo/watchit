@@ -49,6 +49,11 @@ export function clearQueue() {
   write([]);
 }
 
+//"Sırayı temizle"yi geri almak için
+export function restoreQueue(list) {
+  write(list);
+}
+
 //Şu an açık videodan sonraki; açık video sırada değilse sıranın ilki (yoksa null)
 export function nextInQueue(currentId) {
   const list = read();

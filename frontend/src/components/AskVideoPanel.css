@@ -31,6 +31,22 @@
   color: var(--text-secondary);
 }
 
+/* Bekleme halkası ("Video yazıya çevriliyor…") */
+.ask-spinner {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: var(--radius-full);
+  animation: ask-spin 0.9s linear infinite;
+}
+
+.ask-note {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
 .ask-answer-text {
   color: var(--text-secondary);
 }
@@ -306,6 +322,10 @@
   40% { transform: translateY(-4px); opacity: 1; }
 }
 
+@keyframes ask-spin {
+  to { transform: rotate(360deg); }
+}
+
 @keyframes ask-caret {
   50% { opacity: 0; }
 }
@@ -315,6 +335,7 @@
   .ask-enter,
   .ask-fade,
   .ask-dots i,
+  .ask-spinner,
   .ask-typing .ask-answer-text::after {
     animation: none;
   }

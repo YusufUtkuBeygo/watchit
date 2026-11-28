@@ -1,7 +1,7 @@
 .toast-region {
   position: fixed;
   left: var(--space-4);
-  bottom: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   z-index: var(--z-toast);
   max-width: calc(100vw - 2 * var(--space-4));
   pointer-events: none;
@@ -32,6 +32,10 @@
   font: inherit;
   font-weight: var(--fw-semibold);
   cursor: pointer;
+}
+
+.toast-action:hover {
+  background-color: var(--hover-color);
 }
 
 .toast-action:focus-visible {

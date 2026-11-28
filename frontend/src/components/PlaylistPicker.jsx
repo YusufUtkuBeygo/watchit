@@ -19,6 +19,7 @@ export default function PlaylistPicker({ videoId, userId }) {
   const [message, setMessage] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
   //Listeler ve videonun hangilerinde olduğu okunur
   useEffect(() => {
@@ -72,7 +73,9 @@ export default function PlaylistPicker({ videoId, userId }) {
   const handleCreate = async (e) => {
     e.preventDefault();
     const title = newTitle.trim();
-    if (!title) return;
+    //Yavaş internette çift basınca iki liste açılmasın
+    if (!title || isCreating) return;
+    setIsCreating(true);
     setMessage('');
     try {
       const playlist = await createPlaylist({ title, description: '', isPublic: false });
@@ -84,6 +87,8 @@ export default function PlaylistPicker({ videoId, userId }) {
     } catch (error) {
       console.error('Liste oluşturulamadı:', error);
       setMessage(isTooManyRequests(error) ? TOO_MANY_REQUESTS : 'Liste oluşturulamadı.');
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -106,7 +111,7 @@ export default function PlaylistPicker({ videoId, userId }) {
           </li>
         ))}
       </ul>
-      {message && <p className="form-error">{message}</p>}
+      {message && <p className="form-error" role="alert">{message}</p>}
       <form className="save-new" onSubmit={handleCreate}>
         <input
           className="input"
@@ -118,8 +123,8 @@ export default function PlaylistPicker({ videoId, userId }) {
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
         />
-        <button type="submit" className="icon-btn" aria-label="Liste oluştur" disabled={!newTitle.trim()}>
-          <Plus size={20} />
+        <button type="submit" className="icon-btn" aria-label="Liste oluştur" disabled={!newTitle.trim() || isCreating}>
+          <Plus size={20} aria-hidden="true" />
         </button>
       </form>
     </div>

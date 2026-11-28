@@ -21,7 +21,7 @@ function VideoCard({ video, onNotInterested, onHideChannel }) {
   const channelUrl = `/channel/${video.channelId}`;
 
   return (
-    <article className="video-card">
+    <article className="video-card" data-video-id={video.id}>
       <Link to={watchUrl} className="thumbnail-container" aria-label={video.title} {...previewHandlers}>
         <Thumbnail
           src={video.thumbnailUrl}

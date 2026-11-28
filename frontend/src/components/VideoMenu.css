@@ -71,5 +71,10 @@
 .video-menu-item:hover,
 .video-menu-item:focus-visible {
   background-color: var(--hover-color);
-  outline: none;
+}
+
+/* Klavye odağı yalnız zemin rengiyle belli olmuyordu */
+.video-menu-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
