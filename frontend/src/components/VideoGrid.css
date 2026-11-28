@@ -34,3 +34,20 @@
   font-size: var(--fs-md);
   color: var(--text-secondary);
 }
+
+/* "İlgilenmiyorum" / "Kanalı önerme" sonrası kartın yerinde duran kutu: kapak boyutunda, ortalı yazı + Geri al */
+.video-hidden-notice {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: var(--fs-base);
+  text-align: center;
+}

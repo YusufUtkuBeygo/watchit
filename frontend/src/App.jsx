@@ -32,6 +32,7 @@ const FeedbackPage = lazy(() => import('./routes/FeedbackPage'));
 const InfoPage = lazy(() => import('./routes/InfoPage'));
 import VerifyEmailBanner from './components/VerifyEmailBanner';
 import ErrorBoundary from './components/ErrorBoundary';
+import ToastHost from './components/ToastHost';
 import { RowListSkeleton } from './components/Skeleton';
 //En son: bileşen stillerinin üstüne yazan mikro etkileşimler
 import './interactions.css';
@@ -108,6 +109,7 @@ function App() {
           </ErrorBoundary>
         </main>
       </div>
+      <ToastHost />
     </div>
   );
 }

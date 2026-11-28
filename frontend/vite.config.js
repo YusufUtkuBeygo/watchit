@@ -7,7 +7,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8090',
+        //Normalde 8090; deneme için başka backend: API_TARGET=http://localhost:8091 npm run dev
+        target: process.env.API_TARGET || 'http://localhost:8090',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       }

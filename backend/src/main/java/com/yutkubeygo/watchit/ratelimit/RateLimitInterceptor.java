@@ -24,6 +24,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             new Rule("/comments", RateLimit.COMMENT),
             new Rule("/videoLikes", RateLimit.LIKE),
             new Rule("/commentLikes", RateLimit.LIKE),
+            new Rule("/recommendations/**", RateLimit.LIKE),
             new Rule("/subscriptions", RateLimit.SUBSCRIBE),
             new Rule("/api/files/upload-url", RateLimit.UPLOAD),
             new Rule("/videos", RateLimit.VIDEO_CREATE),

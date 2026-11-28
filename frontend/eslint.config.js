@@ -6,9 +6,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   globalIgnores(['dist', 'test-results', 'playwright-report']),
-  //Uçtan uca testler Node'da çalışır (tarayıcı değil)
+  //Uçtan uca testler ve Vite ayarı Node'da çalışır (tarayıcı değil)
   {
-    files: ['e2e/**/*.js', 'playwright.config.js'],
+    files: ['e2e/**/*.js', 'playwright.config.js', 'vite.config.js'],
     languageOptions: { globals: globals.node },
   },
   {

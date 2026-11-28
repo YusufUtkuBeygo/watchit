@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getThemeChoice, setTheme, resetThemeToSystem, onThemeChange } from '../theme';
+import { HOVER_PREVIEW_KEY } from '../utils/preferences';
 import './InfoPages.css';
 
 //Oynatıcının bu tarayıcıda hatırladığı tercihler (VideoPlayer ile aynı anahtarlar)
@@ -10,6 +11,7 @@ const PLAYER_KEYS = {
   annotations: 'watchit_player_annotations',
   captions: 'watchit_player_captions',
   rate: 'watchit_player_rate',
+  hoverPreview: HOVER_PREVIEW_KEY,
 };
 
 function readPref(key, fallback) {
@@ -38,6 +40,7 @@ function SettingsPage() {
   const [annotations, setAnnotations] = useState(() => readPref(PLAYER_KEYS.annotations, '1') === '1');
   const [captions, setCaptions] = useState(() => readPref(PLAYER_KEYS.captions, 'off') === 'auto');
   const [rate, setRate] = useState(() => readPref(PLAYER_KEYS.rate, '1'));
+  const [hoverPreview, setHoverPreview] = useState(() => readPref(PLAYER_KEYS.hoverPreview, '1') === '1');
   const [cleared, setCleared] = useState('');
 
   //Üst menüdeki tema düğmesiyle değiştirilirse buradaki seçim de güncellensin
@@ -65,6 +68,7 @@ function SettingsPage() {
     setAnnotations(true);
     setCaptions(false);
     setRate('1');
+    setHoverPreview(true);
     setCleared('Oynatıcı tercihleri varsayılana döndü.');
   };
 
@@ -99,6 +103,11 @@ function SettingsPage() {
           <input type="checkbox" checked={captions}
             onChange={(e) => toggle(PLAYER_KEYS.captions, e.target.checked, setCaptions, 'auto', 'off')} />
           Altyazıları her zaman göster (videonun transkripti varsa)
+        </label>
+        <label className="field-row">
+          <input type="checkbox" checked={hoverPreview}
+            onChange={(e) => toggle(PLAYER_KEYS.hoverPreview, e.target.checked, setHoverPreview)} />
+          Kapağın üstüne gelince önizleme oynat (sessiz)
         </label>
         <label className="field settings-select">
           Varsayılan oynatma hızı

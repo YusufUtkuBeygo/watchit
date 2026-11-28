@@ -2,11 +2,18 @@ import { Link } from 'react-router-dom';
 import { formatDuration, formatViews, timeAgo } from '../utils/format';
 import Avatar from './Avatar';
 import Thumbnail from './Thumbnail';
+import VideoMenu from './VideoMenu';
+import PreviewVideo from './HoverPreview';
+import useHoverPreview from '../hooks/useHoverPreview';
 import './VideoCard.css';
 
-//Video kartı: kapak + süre, kanal avatarı, başlık, kanal adı, görüntülenme + tarih
-//Kart tek bir link değil: içinde kanal linki de var, link içinde link olamaz
-function VideoCard({ video }) {
+//Video kartı: kapak + süre, kanal avatarı, başlık, kanal adı, görüntülenme + tarih, sağda ⋮ menüsü.
+//Fare kapağın üstünde biraz durunca video sessiz oynar (önizleme).
+//Kart tek bir link değil: içinde kanal linki ve menü düğmesi de var, link içinde link/düğme olamaz.
+//onNotInterested / onHideChannel: ana sayfa önerisinde menüye "İlgilenmiyorum" ve "Kanalı önerme" ekler
+function VideoCard({ video, onNotInterested, onHideChannel }) {
+  const { previewHandlers, previewActive } = useHoverPreview(video);
+
   //Video verisi gelmezse boş dön (patlamayı önler)
   if (!video) return null;
 
@@ -15,12 +22,14 @@ function VideoCard({ video }) {
 
   return (
     <article className="video-card">
-      <Link to={watchUrl} className="thumbnail-container" aria-label={video.title}>
+      <Link to={watchUrl} className="thumbnail-container" aria-label={video.title} {...previewHandlers}>
         <Thumbnail
           src={video.thumbnailUrl}
           title={video.title}
           badge={video.durationInSeconds > 0 ? formatDuration(video.durationInSeconds) : null}
-        />
+        >
+          {previewActive && <PreviewVideo src={video.videoUrl} />}
+        </Thumbnail>
       </Link>
 
       <div className="video-info">
@@ -40,6 +49,8 @@ function VideoCard({ video }) {
             {video.createdAt && ` • ${timeAgo(video.createdAt)}`}
           </span>
         </div>
+
+        <VideoMenu video={video} onNotInterested={onNotInterested} onHideChannel={onHideChannel} />
       </div>
     </article>
   );
