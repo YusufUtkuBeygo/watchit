@@ -44,6 +44,14 @@ public class VideoTranscript {
     @Column(nullable = false)
     private boolean chaptersDone = false;
 
+    //Görsel transkript (V31): null = hiç denenmedi. Konuşma transkriptinden bağımsız; başarısız olsa da soru-cevap konuşmayla çalışır
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private TranscriptStatus visualStatus;
+
+    @Column(length = 500)
+    private String visualError;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

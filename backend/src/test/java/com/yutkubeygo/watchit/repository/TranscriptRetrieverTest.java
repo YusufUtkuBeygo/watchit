@@ -85,6 +85,14 @@ class TranscriptRetrieverTest {
                 Arrays.toString(embedding).replace(" ", ""));
     }
 
+    //Görüntü parçası (V31): metadata.source = visual
+    private void insertVisual(Video v, double start, double end, String text, float[] embedding)
+    {
+        jdbcTemplate.update("INSERT INTO vector_store (content, metadata, embedding) VALUES (?, ?::json, ?::vector)",
+                text, "{\"videoId\": " + v.getId() + ", \"start\": " + start + ", \"end\": " + end + ", \"source\": \"visual\"}",
+                Arrays.toString(embedding).replace(" ", ""));
+    }
+
     //768 kutulu vektör: verilen kutular 1, gerisi 0
     private static float[] vector(int... hot)
     {
@@ -149,5 +157,52 @@ class TranscriptRetrieverTest {
         assertThat(retriever.findRelevant(video.getId(), "Soğan?"))
                 .extracting(QuestionResponseDto.Source::text)
                 .doesNotContain("başka videonun yemek parçası");
+    }
+
+    @Test
+    void visualChunksAreSearchedSeparatelyAndOnlyAdded()
+    {
+        //Görüntüde de yemekle ilgili üç parça var; konuşma parçaları yine aynen gelir, görüntüden en fazla 2 eklenir
+        insertVisual(video, 0, 30, "görüntü: mutfakta tava", vector(0, 1));
+        insertVisual(video, 30, 60, "görüntü: masada tabak", vector(0, 1, 9));
+        insertVisual(video, 60, 90, "görüntü: yine mutfak", vector(0, 1, 8));
+        float[] question = vector(0, 1, 2);
+        question[3] = 0.6f;
+        questionVector(question);
+
+        List<QuestionResponseDto.Source> found = retriever.findRelevant(video.getId(), "Soğan konuyor mu?");
+
+        assertThat(found).filteredOn(s -> !s.visual()).extracting(QuestionResponseDto.Source::text)
+                .containsExactly("yemek parçası", "temizlik parçası");
+        assertThat(found).filteredOn(QuestionResponseDto.Source::visual).hasSize(2)
+                .allSatisfy(s -> assertThat(s.kind()).isEqualTo(QuestionResponseDto.VISUAL));
+        //Değerlendirmenin kullandığı en yakın konuşma parçaları görüntüyü hiç içermez
+        assertThat(retriever.findNearest(video.getId(), "Soğan?")).noneMatch(QuestionResponseDto.Source::visual);
+    }
+
+    @Test
+    void withoutMatchingSpeechVisualGetsMoreRoom()
+    {
+        //Soru yalnız görüntüye yakın: konuşmadan parça çıkmaz, görüntüden 2 yerine 3 parça gelir
+        insertVisual(video, 0, 30, "görüntü 1", vector(50, 51));
+        insertVisual(video, 30, 60, "görüntü 2", vector(50, 51, 52));
+        insertVisual(video, 60, 90, "görüntü 3", vector(50, 51, 53));
+        questionVector(vector(50, 51));
+
+        assertThat(retriever.findRelevant(video.getId(), "Ceketi ne renk?"))
+                .extracting(QuestionResponseDto.Source::text)
+                .containsExactlyInAnyOrder("görüntü 1", "görüntü 2", "görüntü 3");
+    }
+
+    @Test
+    void timeQuestionsUseSpeechAndVisualSeparately()
+    {
+        insertVisual(video, 0, 20, "görüntü başı", vector(60));
+        insertVisual(video, 100, 120, "görüntü sonu", vector(61));
+
+        //Baş: konuşmanın ilk 2 parçası + görüntünün ilk 2 parçası (görüntü konuşmanın yerini almaz)
+        assertThat(byTime(new QuestionIntent(QuestionIntent.Type.BEGINNING, null)))
+                .containsExactly("yemek parçası", "temizlik parçası", "görüntü başı", "görüntü sonu");
+        assertThat(byTime(new QuestionIntent(QuestionIntent.Type.AT_TIME, 110.0))).containsExactly("araba parçası", "görüntü sonu");
     }
 }

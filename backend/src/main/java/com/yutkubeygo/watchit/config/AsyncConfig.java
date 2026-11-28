@@ -25,6 +25,20 @@ public class AsyncConfig {
         return executor;
     }
 
+    //Görsel transkript (sahne kareleri + Gemini) birer birer, transkriptten ayrı kuyruk: Gemini'nin dakikalık
+    //sınırı yüzünden istekler arasında beklenir, bu bekleme konuşma transkriptlerini durdurmasın
+    @Bean(name = "visualExecutor")
+    public Executor visualExecutor()
+    {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(500);
+        executor.setThreadNamePrefix("gorsel-");
+        executor.initialize();
+        return executor;
+    }
+
     //Video dönüştürme de birer birer (ffmpeg işlemciyi tam kullanır); transkriptten ayrı kuyruk
     @Bean(name = "videoProcessingExecutor")
     public Executor videoProcessingExecutor()

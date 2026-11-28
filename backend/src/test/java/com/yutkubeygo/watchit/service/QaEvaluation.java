@@ -70,18 +70,30 @@ class QaEvaluation {
             Thread.sleep(PAUSE_MS);
         }
 
-        Map<String, Object> metrics = metrics(results);
+        //Konuşma soruları ve görüntü soruları ayrı ölçülür: konuşma metrikleri eski ölçümlerle karşılaştırılabilir kalsın
+        List<Map<String, Object>> speechResults = results.stream().filter(r -> !Boolean.TRUE.equals(r.get("gorsel"))).toList();
+        List<Map<String, Object>> visualResults = results.stream().filter(r -> Boolean.TRUE.equals(r.get("gorsel"))).toList();
+        Map<String, Object> metrics = metrics(speechResults);
+        Map<String, Object> visualMetrics = visualResults.isEmpty() ? Map.of() : metrics(visualResults);
         Path dir = Path.of("build", "eval");
         Files.createDirectories(dir);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("metrikler", metrics);
+        out.put("gorselMetrikler", visualMetrics);
         out.put("minScore", retriever.minScore());
         out.put("sorular", results);
         Files.writeString(dir.resolve("sonuc.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(out));
-        Files.writeString(dir.resolve("sonuc.md"), markdown(metrics, results));
+        StringBuilder md = new StringBuilder(markdown(metrics, results));
+        if(!visualMetrics.isEmpty())
+        {
+            md.append("\n## Görüntü soruları (görsel transkript, ").append(visualResults.size()).append(" soru)\n\n");
+            visualMetrics.forEach((k, v) -> md.append("- **").append(k).append(":** ").append(v).append('\n'));
+        }
+        Files.writeString(dir.resolve("sonuc.md"), md.toString());
 
         System.out.println("\n=== Değerlendirme ===");
         metrics.forEach((k, v) -> System.out.println(k + ": " + v));
+        visualMetrics.forEach((k, v) -> System.out.println("görsel " + k + ": " + v));
         System.out.println("Ayrıntı: " + dir.toAbsolutePath().resolve("sonuc.md"));
     }
 
@@ -93,6 +105,10 @@ class QaEvaluation {
         List<double[]> gold = new ArrayList<>();
         for(JsonNode g : q.get("gold"))
             gold.add(new double[]{g.get(0).asDouble(), g.get(1).asDouble()});
+
+        //Görüntü sorusu ("kaynak": "gorsel"): isabet görüntü parçalarıyla ölçülür. Öbürleri yalnız konuşma parçalarıyla,
+        //görsel transkript eklenmeden önceki ölçümle karşılaştırılabilsin diye
+        boolean visualQuestion = "gorsel".equals(q.path("kaynak").asString(""));
 
         //1) Parça seçimi: QuestionService'in yaptığının aynısı (tipine göre zaman, özet ya da anlam)
         QuestionIntent intent = QuestionIntent.of(question);
@@ -110,25 +126,25 @@ class QaEvaluation {
                     used = List.of();
                 else
                 {
-                    nearest = retriever.findNearest(videoId, question);
+                    nearest = visualQuestion ? retriever.findNearestVisual(videoId, question) : retriever.findNearest(videoId, question);
                     used = aboveThreshold(nearest);
                 }
             }
             case BEGINNING, END, AT_TIME ->
             {
                 mode = "zaman";
-                used = retriever.findByTime(videoId, intent);
+                used = retriever.findByTime(videoId, intent).stream().filter(x -> x.visual() == visualQuestion).toList();
             }
             default ->
             {
                 mode = "anlam";
-                nearest = retriever.findNearest(videoId, question);
+                nearest = visualQuestion ? retriever.findNearestVisual(videoId, question) : retriever.findNearest(videoId, question);
                 used = aboveThreshold(nearest);
             }
         }
         Boolean hit = gold.isEmpty() ? null : overlapsTop3(used, gold);
         Boolean hit1 = gold.isEmpty() ? null : !used.isEmpty() && overlaps(used.getFirst(), gold);
-        Double randomHit3 = gold.isEmpty() ? null : randomHit3(videoId, gold);
+        Double randomHit3 = gold.isEmpty() ? null : randomHit3(videoId, gold, visualQuestion ? "visual" : "speech");
         //Eşik olmasaydı doğru parça ilk 3'te miydi (eşiğin cevaplı soruları kesip kesmediğini görmek için)
         Boolean hitWithoutThreshold = gold.isEmpty() || nearest.isEmpty() ? null : overlapsTop3(nearest, gold);
 
@@ -161,6 +177,7 @@ class QaEvaluation {
         r.put("soru", question);
         r.put("cevapli", answerable);
         r.put("tip", intent.type().name());
+        r.put("gorsel", visualQuestion);
         r.put("secim", mode);
         r.put("enYuksekSkor", nearest.isEmpty() ? null : nearest.getFirst().score());
         r.put("parcalar", used.stream().map(s -> fmt(s.start()) + "-" + fmt(s.end()) + (s.score() == null ? "" : " (" + s.score() + ")")).toList());
@@ -196,11 +213,12 @@ class QaEvaluation {
 
     //Taban çizgisi: videonun parçalarından rastgele 3 tanesini seçseydik doğru parçanın gelme olasılığı.
     //Kısa videoda parça az olduğu için bu yüksek çıkar; Hit@3'ü bununla birlikte okumak gerekir.
-    private double randomHit3(Long videoId, List<double[]> gold)
+    private double randomHit3(Long videoId, List<double[]> gold, String source)
     {
         List<double[]> chunks = jdbcTemplate.query(
-                "SELECT (metadata->>'start')::float8 AS s, (metadata->>'end')::float8 AS e FROM vector_store WHERE video_id = ?",
-                (rs, i) -> new double[]{rs.getDouble("s"), rs.getDouble("e")}, videoId);
+                "SELECT (metadata->>'start')::float8 AS s, (metadata->>'end')::float8 AS e FROM vector_store "
+                        + "WHERE video_id = ? AND coalesce(metadata->>'source', 'speech') = ?",
+                (rs, i) -> new double[]{rs.getDouble("s"), rs.getDouble("e")}, videoId, source);
         int n = chunks.size();
         long good = chunks.stream().filter(c -> gold.stream().anyMatch(g -> c[0] < g[1] && c[1] > g[0])).count();
         if(n <= 3)

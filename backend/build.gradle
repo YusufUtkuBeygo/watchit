@@ -82,6 +82,8 @@ tasks.named('test') {
 	systemProperty 'hls.run-on-startup', 'false'
 	systemProperty 'rate-limit.enabled', 'false'
 	systemProperty 'chapters.run-on-startup', 'false'
+	systemProperty 'visual.run-on-startup', 'false'
+	systemProperty 'visual.enabled', 'false'
 	systemProperty 'storage.orphan-cleanup.enabled', 'false'
 }
 
@@ -98,6 +100,8 @@ tasks.register('eval', Test) {
 	systemProperty 'hls.run-on-startup', 'false'
 	systemProperty 'rate-limit.enabled', 'false'
 	systemProperty 'chapters.run-on-startup', 'false'
+	systemProperty 'visual.run-on-startup', 'false'
+	systemProperty 'visual.enabled', 'false'
 	systemProperty 'storage.orphan-cleanup.enabled', 'false'
 	testLogging {
 		showStandardStreams = true
