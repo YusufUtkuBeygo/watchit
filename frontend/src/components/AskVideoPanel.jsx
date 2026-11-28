@@ -84,7 +84,7 @@ function ThinkingBubble() {
   }, []);
   const label = seconds >= 10
     ? 'Biraz uzun sürdü, başka bir modele soruluyor'
-    : seconds >= 3 ? 'Videodaki konuşmalara bakıyor' : 'Düşünüyor';
+    : seconds >= 3 ? 'Videonun içeriğine bakıyor' : 'Düşünüyor';
   return (
     <li className="ask-msg ask-msg-bot ask-enter">
       <span className="ask-avatar" aria-hidden="true"><Sparkles size={16} /></span>
@@ -167,7 +167,7 @@ function MessagePair({ item, onSeek, onTyped }) {
 }
 
 //İzleme sayfasındaki "Videoya sor" paneli: transkript durumu, soru kutusu ve cevaplar.
-//Cevaplar videodaki konuşmalardan üretilir; dakikaya tıklayınca video oraya atlar (onSeek).
+//Cevaplar videodaki konuşma ve görüntülerden üretilir; dakikaya tıklayınca video oraya atlar (onSeek).
 //videoProcessing: video hâlâ dönüştürülüyor; transkript dönüştürmeden sonra kendiliğinden başlar
 //onSourcesChange: son cevabın kaynak aralıkları değişince çağrılır (oynatıcının zaman çubuğunda sarı işaret olurlar)
 export default function AskVideoPanel({ videoId, isOwner, onSeek, videoProcessing = false, onSourcesChange }) {

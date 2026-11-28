@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { getQueue, removeFromQueue, clearQueue, QUEUE_CHANGED } from '../services/queueService';
+import { getQueue, removeFromQueue, clearQueue, restoreQueue, QUEUE_CHANGED } from '../services/queueService';
+import { showToast } from '../utils/toast';
 import { formatDuration } from '../utils/format';
 import Thumbnail from './Thumbnail';
 import './QueuePanel.css';
@@ -21,6 +22,13 @@ export default function QueuePanel({ currentId }) {
   if (queue.length === 0) return null;
   const position = queue.findIndex((item) => item.id === currentId);
 
+  //Bütün sırayı siler; yanlışlıkla basılırsa geri alınabilir
+  const handleClear = () => {
+    const old = getQueue();
+    clearQueue();
+    showToast('Sıra temizlendi', { label: 'Geri al', onClick: () => restoreQueue(old) });
+  };
+
   return (
     <section className="queue-panel" aria-labelledby="queue-title">
       <div className="queue-header">
@@ -30,7 +38,7 @@ export default function QueuePanel({ currentId }) {
             {position >= 0 ? `${position + 1} / ${queue.length}` : `${queue.length} video`}
           </span>
         </div>
-        <button type="button" className="btn btn-ghost queue-clear" onClick={clearQueue}>Sırayı temizle</button>
+        <button type="button" className="btn btn-ghost queue-clear" onClick={handleClear}>Sırayı temizle</button>
       </div>
       <ol className="queue-list">
         {queue.map((item, index) => {

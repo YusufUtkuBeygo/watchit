@@ -36,6 +36,7 @@
   list-style: none;
   max-height: 360px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-2) 0;
 }
 

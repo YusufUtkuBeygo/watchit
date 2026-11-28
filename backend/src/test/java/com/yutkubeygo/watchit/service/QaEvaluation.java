@@ -25,7 +25,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-//"Videoya soru sor" değerlendirmesi (2f): src/test/resources/eval/sorular.json'daki 30 soruyu gerçek sisteme sorar.
+//"Videoya soru sor" değerlendirmesi (2f): src/test/resources/eval/sorular.json'daki soruları gerçek sisteme sorar.
 //Gerçek Gemini ve yerel veritabanı gerekir (videolar ve transkriptleri READY olmalı), bu yüzden normal testlerde çalışmaz:
 //    ./gradlew eval
 //Ölçülenler:
@@ -64,8 +64,12 @@ class QaEvaluation {
             videoIds.put(e.getKey(), findVideoId(e.getValue().asString()));
 
         List<Map<String, Object>> results = new ArrayList<>();
+        //./gradlew eval -Peval.only=gorsel: yalnız görüntü soruları (konuşma tarafı değişmediyse kotayı harcamamak için)
+        boolean onlyVisual = "gorsel".equals(System.getProperty("eval.only", ""));
         for(JsonNode q : root.get("sorular"))
         {
+            if(onlyVisual && !"gorsel".equals(q.path("kaynak").asString("")))
+                continue;
             results.add(evaluateOne(q, videoIds.get(q.get("video").asString())));
             Thread.sleep(PAUSE_MS);
         }
