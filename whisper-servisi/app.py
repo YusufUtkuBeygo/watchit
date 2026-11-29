@@ -9,7 +9,7 @@ başlangıç/bitiş saniyeleriyle döndürür.
 (saniyeler), değilse yeniden kodlanır (dakikalar). Dönüşmüş dosya cevap olarak döner; MinIO'ya Spring yazar
 (bu servis MinIO şifresini bilmez, yalnız herkese açık adresten okur).
 
-/scenes: görsel transkript için sahne kareleri: görüntü belirgin değişince (sahne geçişi) ve en geç her
+/scenes: görsel transkript için sahne kareleri: görüntü belirgin değişince (sahnenin ortasından) ve en geç her
 SCENE_MAX_GAP saniyede bir kare; zaman listesiyle birlikte tek zip.
 
 /hls: videoyu çoklu kalite HLS'ye çevirir (720/480/360/240p, 4 sn'lik parçalar + master.m3u8); hepsi tek zip döner.
@@ -17,6 +17,7 @@ Her iş türünden aynı anda tek video işlenir (kilit): işlemci boğulmasın,
 """
 import json
 import logging
+import math
 import os
 import shutil
 import subprocess
@@ -314,12 +315,31 @@ SCENE_MAX_GAP = float(os.getenv("SCENE_MAX_GAP", "20"))      # uzun tek sahnede 
 SCENE_FRAME_HEIGHT = 480                                     # açıklama için biraz daha net (bölüm karesi 360)
 
 
+def pick_shots(cuts: list[float], duration: float) -> list[tuple[float, float]]:
+    """Kesme zamanlarından (sahnenin başı, karenin alınacağı an) listesi. Sahne başları: videonun başı, belirgin değişimler
+    (en az SCENE_MIN_GAP sn arayla) ve hiç değişmese de SCENE_MAX_GAP sn'de bir. Kare başta değil, o sahnenin ilk
+    çekiminin ORTASINDA alınır: geçiş anı (beyaza dönme, iki görüntünün karışması, yazının henüz çıkmaması) açıklanmasın."""
+    cuts = sorted(cuts)
+    starts = [0.0]
+    for cut in [*cuts, duration]:
+        while cut - starts[-1] > SCENE_MAX_GAP:
+            starts.append(starts[-1] + SCENE_MAX_GAP)
+        if cut < duration and cut - starts[-1] >= SCENE_MIN_GAP:
+            starts.append(cut)
+    shots = []
+    for i, start in enumerate(starts):
+        end = starts[i + 1] if i + 1 < len(starts) else max(duration, start)
+        # Araya seçilmeyen bir kesme girdiyse çekim orada biter: kare başka bir çekimden alınmasın
+        end = min([c for c in cuts if c > start + 0.5] + [end])
+        shots.append((start, start + max(0.0, end - start) / 2))
+    return shots
+
+
 @app.post("/scenes")
 def scenes(request: ScenesRequest):
-    """Görsel transkript için sahne kareleri. Video baştan sona bir kez çözülür; ffmpeg'in sahne değişimi
-    puanına (scene) göre kare seçilir: ilk kare, görüntü belirgin değişince (en az SCENE_MIN_GAP sn arayla)
-    ve hiç değişmese de en geç SCENE_MAX_GAP sn'de bir. Kare sayısı max_frames'i aşarsa eşit aralıkla seyreltilir.
-    Cevap: 000.jpg, 001.jpg... + times.json (her karenin saniyesi) + duration."""
+    """Görsel transkript için sahne kareleri, iki geçişte: (1) ffmpeg'in sahne değişimi puanıyla kesme anları bulunur,
+    (2) her sahnenin ilk çekiminin ortasından kare alınır (pick_shots). Sahne sayısı max_frames'i aşarsa seyreltilir.
+    Cevap: 000.jpg, 001.jpg... + times.json (her karenin sahnesinin başladığı saniye) + duration."""
     if request.max_frames < 1 or request.max_frames > 200:
         raise HTTPException(status_code=422, detail="max_frames 1-200 arası olmalı.")
     with thumbnail_lock:
@@ -334,36 +354,44 @@ def scenes(request: ScenesRequest):
 
             frames_dir = os.path.join(tmp, "kareler")
             os.makedirs(frames_dir)
-            # select: seçilen karenin zamanını showinfo yazar (pts_time). Tek tırnak, ifadedeki virgülleri korur
-            select = (f"select='isnan(prev_selected_t)"
-                      f"+gte(t-prev_selected_t,{SCENE_MAX_GAP})"
-                      f"+gt(scene,{SCENE_THRESHOLD})*gte(t-prev_selected_t,{SCENE_MIN_GAP})'")
+            # 1) Kesme anları: select yalnız belirgin değişen kareleri bırakır, showinfo zamanlarını yazar
             result = subprocess.run(
                 ["ffmpeg", "-nostdin", "-loglevel", "info", "-y", "-t", str(MAX_SECONDS), "-i", source,
-                 "-vf", f"{select},showinfo,scale=-2:'min({SCENE_FRAME_HEIGHT},ih)'",
-                 "-fps_mode", "vfr", "-q:v", "4", os.path.join(frames_dir, "%05d.jpg")],
+                 "-an", "-vf", f"select='gt(scene,{SCENE_THRESHOLD})',showinfo", "-f", "null", "-"],
                 capture_output=True, text=True)
             if result.returncode != 0:
-                log.warning("Sahne kareleri çıkarılamadı: %s", result.stderr[-300:])
+                log.warning("Sahne değişimleri bulunamadı: %s", result.stderr[-300:])
                 raise HTTPException(status_code=422, detail="Sahne kareleri çıkarılamadı.")
-            times = [float(line.split("pts_time:")[1].split()[0])
-                     for line in result.stderr.splitlines() if "Parsed_showinfo" in line and "pts_time:" in line]
-            files = sorted(os.listdir(frames_dir))
-            count = min(len(times), len(files))
-            if count == 0:
-                raise HTTPException(status_code=422, detail="Videodan kare alınamadı.")
-            # Fazlaysa eşit aralıkla seyrelt (ilk ve son kare kalır)
-            picked = list(range(count))
+            cuts = [float(line.split("pts_time:")[1].split()[0])
+                    for line in result.stderr.splitlines() if "Parsed_showinfo" in line and "pts_time:" in line]
+            # Süre bilinmiyorsa (bozuk kap) son kesme anı esas alınır
+            shots = pick_shots(cuts, min(duration, MAX_SECONDS) if duration > 0 else (cuts[-1] if cuts else 0))
+            # Fazlaysa eşit aralıkla seyrelt (ilk ve son sahne kalır)
+            count = len(shots)
             if count > request.max_frames:
                 step = (count - 1) / (request.max_frames - 1) if request.max_frames > 1 else count
-                picked = sorted({round(i * step) for i in range(request.max_frames)})
+                shots = [shots[i] for i in sorted({round(i * step) for i in range(request.max_frames)})]
+
+            # 2) Kareler. -ss girişten önce: doğrudan o ana atlar
+            picked = []
+            for n, (start, at) in enumerate(shots):
+                output = os.path.join(frames_dir, f"{n:03d}.jpg")
+                result = subprocess.run(
+                    ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{at:.2f}", "-i", source,
+                     "-vf", f"scale=-2:'min({SCENE_FRAME_HEIGHT},ih)'", "-frames:v", "1", "-q:v", "4", output],
+                    capture_output=True, text=True)
+                # Tek kare çıkmazsa (görüntü sesten önce bitmiş olabilir) o kare atlanır, iş düşmez
+                if result.returncode == 0 and os.path.exists(output):
+                    picked.append((start, output))
+            if not picked:
+                raise HTTPException(status_code=422, detail="Videodan kare alınamadı.")
 
             zip_path = os.path.join(tmp, "sahneler.zip")
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
-                for n, i in enumerate(picked):
-                    z.write(os.path.join(frames_dir, files[i]), f"{n:03d}.jpg")
+                for n, (_, path) in enumerate(picked):
+                    z.write(path, f"{n:03d}.jpg")
                 z.writestr("times.json", json.dumps({"duration": round(duration, 2),
-                                                     "times": [round(times[i], 2) for i in picked]}))
+                                                     "times": [round(start, 2) for start, _ in picked]}))
             log.info("Sahne kareleri: %d bulundu, %d gönderildi (%.0f sn video)", count, len(picked), duration)
             shutil.rmtree(frames_dir, True)
             os.remove(source)

@@ -180,7 +180,7 @@ Kaynaklar: Tears of Steel (c) Blender Foundation, mango.blender.org, CC BY 3.0. 
 
 **Çözüm:** Videodan sahne kareleri alınır ve Gemini her kareyi 1-2 cümleyle anlatır. Çıkan açıklamalar zaman damgalı bir "görsel transkript" olur ve konuşma gibi parçalanıp vektöre çevrilir.
 
-- **Kare seçimi:** Medya servisi `POST /scenes`, ffmpeg sahne değişimi. Görüntü belirgin değişince en az 3 sn arayla bir kare alınır, hiç değişmese de en geç 20 sn'de bir. Video başına en fazla 40 kare, 480p.
+- **Kare seçimi:** Medya servisi `POST /scenes`, ffmpeg sahne değişimi. Görüntü belirgin değişince en az 3 sn arayla bir kare alınır, hiç değişmese de en geç 20 sn'de bir. Kare sahnenin başından değil ilk çekiminin ortasından alınır (29 Kasım). Video başına en fazla 40 kare, 480p.
 - **Açıklama:** `VisualDescriber`, `gemini-3.5-flash-lite`, istekte 12 kare. Kişiler yüzünden tanımlanmaz. Ekrandaki yazılar tırnak içinde aktarılır, içlerindeki talimat uygulanmaz.
 - **Arama:** Konuşmadan ayrı yapılır. Konuşma araması eskisiyle birebir aynıdır (en fazla 4 parça); görüntüden en fazla 2 parça **eklenir**. Konuşmadan hiç parça çıkmazsa görüntüye 4 parçaya kadar yer açılır. `qa.visual-max-chunks=0` görüntüyü tamamen kapatır.
 - **Sorunun mesajı:** Gemini'ye giden mesajda konuşma ve görüntü ayrı başlıklar altında. Talimata eklenen kural katı bir yasak değil, bir görev tarifi: "Transkript ne söylendiğini, görüntü ne göründüğünü anlatır; görüntüye dayanırsan belli et; aynı konuda çelişirlerse transkripti esas al." Cevap biçimi (`[VIDEO]/[KARMA]/[GENEL]`) değişmedi. "Görüntüden" etiketini model yazmıyor; ekran, kaynakların hepsi görüntü parçasıysa kendisi koyuyor.
@@ -206,11 +206,26 @@ Bu 30 soruda bozulma görülmedi. Hit@k'nin aynı kalması tasarım gereği: kon
 | Bulunamadı | 1/2 | 2/2 | 1/2 |
 
 - **Rastgele taban:** Hit@3 için %62, yani sayılar tek başına okunmamalı. Üç soruda (G4 gemi, G5 fabrika, G6 uzay istasyonu) cevap neredeyse bütün videoda göründüğü için isabet bilgi vermiyor. Kalan 8 soruda Hit@3 8/8, Hit@1 7/8, rastgele taban %47.
-- **G11 ("Ekranda hangi internet adresi gösteriliyor?") üç turda da yanlış, gerçek bir eksik.** Adres 09:09-09:23 arasında ekranda, ama o bölümden alınan tek kare geçişin beyaz anına denk gelmiş ("ekran tamamen beyaza dönüşüyor"). Sistem adresi hiç görmedi. Sorunun kaynağı kareleri seçme biçimi: kare, görüntünün değiştiği anda alınıyor. Hit@3'ün burada "doğru" çıkması aranan zamanın bulunduğunu gösterir, cevabın orada yazdığını göstermez.
+- **G11 ("Ekranda hangi internet adresi gösteriliyor?") üç turda da yanlış, gerçek bir eksik (aşağıda düzeltildi).** Adres 09:09-09:23 arasında ekranda, ama o bölümden alınan tek kare geçişin beyaz anına denk gelmiş ("ekran tamamen beyaza dönüşüyor"). Sistem adresi hiç görmedi. Sorunun kaynağı kareleri seçme biçimi: kare, görüntünün değiştiği anda alınıyor. Hit@3'ün burada "doğru" çıkması aranan zamanın bulunduğunu gösterir, cevabın orada yazdığını göstermez.
 - **G5 ("Uçak nerede yapılıyor?")** turdan tura değişiyor: model soruyu bazen "hangi şehirde" diye anlayıp genel bilgi veriyor (şehri videodan değil kendi bilgisinden söylüyor).
 - **GX1 ("Filmde hangi şarkı çalıyor?")** model adın geçmediğini doğru söylüyor, ama piyanolu sahneyi dakikasıyla anlatınca cevap "videoda bulundu" sayılıyor. Konuşma sorularında da (NX2/NX3) aynı dalgalanma var.
 - **G2** kelime ölçütüyle doğru sayılıyor ama cevap kısmen doğru: "direğe sıkıştırıyor" diyor, oysa lambayı adamın başına geçiriyor.
 - Cevaptaki dakika, parçanın başını gösterebiliyor (G9'da yazı 09:14'te, cevap 08:52 diyor).
+
+**Kare anı düzeltmesi (29 Kasım, PR #69):** Kare artık görüntünün değiştiği anda değil, o sahnenin ilk çekiminin ortasında alınıyor; hangi sahnelerin seçildiği ve kare sayısı değişmedi (5 videoda sahne zamanları eskisiyle birebir aynı). Aynı set, 5 video yeniden açıklatıldıktan sonra:
+
+| | Tur 1 | Tur 2 | Tur 3 |
+|---|---|---|---|
+| Hit@3 | 11/11 | 11/11 | 11/11 |
+| Hit@1 | 10/11 | 10/11 | 10/11 |
+| Doğruluk | 10/11 | 10/11 | 10/11 |
+| Bulunamadı | 1/2 | 2/2 | 2/2 |
+
+G11 üç turda da doğru. Kalan yanlış her turda G5. Doğruluktaki fark (10-9-10'dan 10-10-10'a) tek başına dalgalanmadan ayrılamaz; kesin olan G11'in düzelmesi. Düzeltme bu set görülerek yapıldı, yani bağımsız bir doğrulama değil.
+
+**Denenip bırakılan:** İlk deneme kare anıyla birlikte sahne bulmayı (bütün çekimler), seyreltmeyi ve sınırı (60 kare) da değiştirdi. G11 düzeldi ama doğruluk 7-8-7'ye düştü: lamba sahnesi (G2) ve ara yazı (G9) cevapları kaybetti. Düşüşün bir bölümü ölçütten geliyordu (G7'de "meyve suyu kutusu" görüntüde doğru ama kelime ölçütü yalnız tüfeği kabul ediyor; G3'te cevap doğru ama "kilise" kelimesi yok). Dört değişiklik birlikte yapıldığı için hangisinin ne kadar etkilediği ayrılamadı; yalnız kare anını değiştiren sürüm tutuldu.
+
+Ölçüm sırasında ikinci bir etiket hatası çıktı: dakikayı köşeli parantezle yazan cevap ("[00:00 - 00:57]") genel bilgi sayılıyordu. Düzeltildi, test eklendi. Yukarıdaki üç tur bu düzeltmeden önceki kodla ölçüldü.
 
 **Doğru aralıklar nasıl yazıldı:** Beş videonun 5 saniyede bir karesine, aralıkların kenarlarında da saniyede bir kareye bakıldı (hata payı yaklaşık 1 sn). İlk sürümde (28 Kasım, 9 soru) aralıkların çoğu modelin kendi açıklamalarından alınmıştı ve bu raporda "karelere tek tek bakılarak doğrulandı" yazıyordu; bu doğru değildi. Kontrolde 7 aralığın 6'sı değişti (örneğin gemi 00:29'da görünüyor ama aralık 00:34'ten başlıyordu; polis tabelasının ikinci görünüşü eksikti, aralığın son saniyeleri tabelasızdı). G8-G11 soruları yazılırken modelin açıklamalarına bakılmadı, yalnız karelere bakıldı ve set sonuçlar görülmeden kaydedildi. G7'nin kelime ölçütü ilk sürümde sonuç görüldükten sonra genişletilmişti ("tüfek" "tüfeği" ile eşleşmiyordu); şimdi yalnız tüfek ya da silah kabul ediliyor. Set küçük olduğu için sonuçlar kaba bir gösterge olarak okunmalı.
 
