@@ -11,7 +11,6 @@ import {
   I18nProvider,
   Menu,
   MuteButton,
-  PiPButton,
   PlayButton,
   PlaybackRateRadioGroup,
   QualityRadioGroup,
@@ -27,7 +26,7 @@ import {
 import { Video, videoFeatures } from '@videojs/react/video';
 import {
   Captions, CaptionsOff, Check, ChevronLeft, ChevronRight, Gauge, Lightbulb, Maximize, MessageSquareText, Minimize,
-  Moon, Pause, PictureInPicture2, Play, RectangleHorizontal, RotateCcw, Settings, SlidersHorizontal, Volume1, Volume2,
+  ExternalLink, Moon, Pause, PictureInPicture2, Play, RectangleHorizontal, RotateCcw, Settings, SlidersHorizontal, Volume1, Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -209,7 +208,7 @@ function BackItem({ title }) {
 
 //Ayarlar (dişli) menüsü, YouTube düzeninde: anahtarlar ve alt menüler aynı panelin içinde.
 //Klavye: ↑/↓ satırlar arası, Enter/boşluk seç, → alt menüye gir, ← ya da Esc bir üst seviyeye, en üstte Esc kapatır
-function SettingsMenu({ ambient, onAmbientChange, annotations, onAnnotationsChange, sleep, sleepLeft, onSleepChange, mediaHeight }) {
+function SettingsMenu({ ambient, onAmbientChange, annotations, onAnnotationsChange, sleep, sleepLeft, onSleepChange, mediaHeight, onSystemPip }) {
   const quality = useQualityOptions();
   const hasStreamQuality = quality?.state.availability === 'available';
   const captions = useCaptionsOptions();
@@ -237,6 +236,14 @@ function SettingsMenu({ ambient, onAmbientChange, annotations, onAnnotationsChan
             <span className="vp-menu-label">Ek açıklamalar</span>
             <Switch on={annotations} />
           </Menu.CheckboxItem>
+
+          {/* Tarayıcının kendi penceresi: sekme değişse de (başka site, masaüstü) üstte kalır */}
+          {onSystemPip && (
+            <Menu.Item className="vp-menu-item" onSelect={onSystemPip}>
+              <ExternalLink className="vp-menu-icon" aria-hidden="true" />
+              <span className="vp-menu-label">Ayrı pencerede oynat</span>
+            </Menu.Item>
+          )}
 
           {hasCaptions ? (
             <Menu.Root>
@@ -388,7 +395,8 @@ function Timeline({ marks, duration }) {
 }
 
 //Oynatıcının görünümü (deri): Video.js'in bileşenleriyle, sarı-siyah tema ve oval köşelerle
-function Skin({ children, marks, duration, theater, onToggleTheater, settings, toast }) {
+//mini: sağ alttaki küçük kutu; yalnız oynat-durdur, ses ve zaman kalır (büyüt/kapat kutunun altında)
+function Skin({ children, marks, duration, theater, onToggleTheater, mini, onToggleMini, settings, toast }) {
   return (
     <Container className="vp">
       {children}
@@ -444,6 +452,7 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
                 </Time.Group>
               </div>
 
+              {!mini && (
               <div className="vp-group">
                 <Tip>
                   <CaptionsButton
@@ -458,12 +467,14 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
                   />
                 </Tip>
                 <SettingsMenu {...settings} />
-                <Tip>
-                  <PiPButton
-                    className="vp-button vp-optional"
-                    render={(props) => <button {...props}><PictureInPicture2 className="vp-icon" aria-hidden="true" /></button>}
-                  />
-                </Tip>
+                {/* Video sağ alta küçülür, ana sayfa açılır; gezerken oynamaya devam eder */}
+                {onToggleMini && (
+                  <Tip label="Küçük oynatıcı (i)">
+                    <button type="button" className="vp-button" onClick={onToggleMini} aria-label="Küçük oynatıcı">
+                      <PictureInPicture2 className="vp-icon" aria-hidden="true" />
+                    </button>
+                  </Tip>
+                )}
                 {onToggleTheater && (
                   <Tip label={theater ? 'Varsayılan görünüm (t)' : 'Sinema modu (t)'}>
                     <button
@@ -490,15 +501,20 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
                   />
                 </Tip>
               </div>
+              )}
             </Controls.Group>
           </Tooltip.Provider>
         </Controls.Content>
       </Controls.Root>
 
       {/* Klavye kısayolları (YouTube'daki gibi sayfanın her yerinde; yazı alanlarında çalışmaz):
-          boşluk/K oynat-durdur, ←/→ 5 sn, J/L 10 sn, ↑/↓ ses, F tam ekran, M ses kapat, C altyazı, I resim içinde resim */}
-      <Hotkey target="document" keys="Space" action="togglePaused" />
+          boşluk/K oynat-durdur, ←/→ 5 sn, J/L 10 sn, ↑/↓ ses, F tam ekran, M ses kapat, C altyazı, I küçük oynatıcı (aşağıda), T sinema modu */}
+      {/* Küçük kutudayken yalnız K ve M: boşluk ve oklar arkadaki sayfayı kaydırabilsin */}
       <Hotkey target="document" keys="k" action="togglePaused" />
+      <Hotkey target="document" keys="m" action="toggleMuted" />
+      {!mini && (
+      <>
+      <Hotkey target="document" keys="Space" action="togglePaused" />
       <Hotkey target="document" keys="ArrowLeft" action="seekStep" value={-5} />
       <Hotkey target="document" keys="ArrowRight" action="seekStep" value={5} />
       <Hotkey target="document" keys="j" action="seekStep" value={-10} />
@@ -506,15 +522,15 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
       <Hotkey keys="ArrowUp" action="volumeStep" />
       <Hotkey keys="ArrowDown" action="volumeStep" />
       <Hotkey target="document" keys="f" action="toggleFullscreen" />
-      <Hotkey target="document" keys="m" action="toggleMuted" />
       <Hotkey target="document" keys="c" action="toggleSubtitles" />
-      <Hotkey target="document" keys="i" action="togglePictureInPicture" />
       <Hotkey target="document" keys="0-9" action="seekToPercent" />
+      </>
+      )}
 
       {/* Fare/dokunma (YouTube düzeni): videoya tıklamak oynat-durdur, çift tık tam ekran.
           Telefonda tek dokunuş kontrolleri gösterir, sağa/sola çift dokunuş 10 sn ileri/geri */}
       <Gesture type="tap" pointer="mouse" action="togglePaused" />
-      <Gesture type="doubletap" pointer="mouse" action="toggleFullscreen" />
+      {!mini && <Gesture type="doubletap" pointer="mouse" action="toggleFullscreen" />}
       <Gesture type="tap" pointer="touch" action="toggleControls" />
       <Gesture type="doubletap" pointer="touch" region="left" action="seekStep" value={-10} />
       <Gesture type="doubletap" pointer="touch" region="right" action="seekStep" value={10} />
@@ -529,8 +545,9 @@ function Skin({ children, marks, duration, theater, onToggleTheater, settings, t
 //Daha önce yarıda bırakılmışsa kalınan yerden başlar.
 //exposeRef: sayfa oynatıcıya erişebilsin diye ("Videoya sor"daki dakikaya tıklayınca oraya sarmak için)
 //marks: "Videoya sor" cevabının kaynak aralıkları (zaman çubuğunda sarı işaret)
+//mini / onToggleMini: sağ alttaki küçük kutu; I tuşu küçültür, küçükken büyütür
 //theater / onToggleTheater: sinema modu (izleme sayfasını geniş düzene alır; T tuşu da açar/kapatır)
-export default function VideoPlayer({ video, onError, exposeRef, marks = [], theater = false, onToggleTheater, onEnded }) {
+export default function VideoPlayer({ video, onError, exposeRef, marks = [], theater = false, onToggleTheater, onEnded, mini = false, onToggleMini }) {
   const { user } = useAuth();
   //Kaynak ilk açılışta seçilir ve sabit kalır: izlerken arka planda HLS hazır olursa oynatıcı yarıda kesilmesin
   const [hlsSource] = useState(video.hlsUrl || null);
@@ -597,19 +614,20 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
     return () => mediaEl.removeEventListener('ended', handle);
   }, [mediaEl]);
 
-  //T: sinema modu (Video.js'in hazır eylemleri arasında yok; yazı alanlarında çalışmaz)
+  //T: sinema modu, I: küçük oynatıcı (Video.js'in hazır eylemleri arasında yok; yazı alanlarında çalışmaz)
   useEffect(() => {
-    if (!onToggleTheater) return;
     const handleKey = (e) => {
-      if (e.key !== 't' && e.key !== 'T') return;
+      const key = e.key.toLowerCase();
+      const action = key === 't' ? onToggleTheater : key === 'i' ? onToggleMini : null;
+      if (!action) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const el = e.target;
       if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      onToggleTheater();
+      action();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onToggleTheater]);
+  }, [onToggleTheater, onToggleMini]);
 
   //Kaldığı yerden devam: geçmişte yarım kalmış kayıt varsa oraya sar
   useEffect(() => {
@@ -780,7 +798,7 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
   const ambientRef = useRef(null);
   useEffect(() => {
     const canvas = ambientRef.current;
-    if (!ambient || !mediaEl || !canvas) return;
+    if (!ambient || mini || !mediaEl || !canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -811,7 +829,12 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
       document.removeEventListener('visibilitychange', start);
       document.removeEventListener('fullscreenchange', start);
     };
-  }, [ambient, mediaEl]);
+  }, [ambient, mini, mediaEl]);
+
+  //Tarayıcının resim içinde resim penceresi (destekleyen tarayıcıda, ayarlar menüsünde)
+  const openSystemPip = useCallback(() => {
+    mediaEl?.requestPictureInPicture?.().catch(() => setToast('Ayrı pencere açılamadı'));
+  }, [mediaEl]);
 
   const settings = {
     ambient,
@@ -822,6 +845,7 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
     sleepLeft,
     onSleepChange: changeSleep,
     mediaHeight,
+    onSystemPip: document.pictureInPictureEnabled ? openSystemPip : null,
   };
 
   const track = captions && (
@@ -832,7 +856,7 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
   return (
     <>
     {/* Sinematik ışık: oynatıcı kutusunun arkasında (WatchPage.css .watch-player isolation ile); süs, ekran okuyucu görmez */}
-    {ambient && <canvas ref={ambientRef} className="vp-ambient" width="32" height="18" aria-hidden="true" />}
+    {ambient && !mini && <canvas ref={ambientRef} className="vp-ambient" width="32" height="18" aria-hidden="true" />}
     {/* Düğme adları, ipuçları ve ekran okuyucu duyuruları Türkçe (Video.js'in tr dil paketi) */}
     <I18nProvider locale="tr">
     <Player defaultPlaybackRates={PLAYBACK_RATES}>
@@ -842,6 +866,8 @@ export default function VideoPlayer({ video, onError, exposeRef, marks = [], the
         duration={duration}
         theater={theater}
         onToggleTheater={onToggleTheater}
+        mini={mini}
+        onToggleMini={onToggleMini}
         settings={settings}
         toast={toast}
       >

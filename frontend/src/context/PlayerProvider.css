@@ -1,0 +1,114 @@
+/* Taşınan kutu: yerleşimi etkilemesin, oynatıcı bulunduğu yere (izleme sayfası ya da küçük kutu) yayılsın */
+.player-host {
+  display: contents;
+}
+
+/* Kutunun içindeki oynatıcı köşelerini ve boyunu bulunduğu yerden alır */
+.player-slot,
+.player-host {
+  border-radius: inherit;
+}
+
+.player-slot {
+  width: 100%;
+  height: 100%;
+}
+
+/* Sarmalayıcı yalnız sınıf taşır, yerleşime katılmaz */
+.player-app {
+  display: contents;
+}
+
+/* Sağ alttaki küçük oynatıcı: sayfanın üstünde, pencerelerin ve menülerin altında */
+.mini-player {
+  position: fixed;
+  right: calc(var(--space-4) + env(safe-area-inset-right));
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  z-index: var(--z-mini-player);
+  width: min(400px, calc(100vw - 2 * var(--space-4)));
+  background-color: var(--elevated-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  animation: mini-player-in var(--dur-base) ease-out;
+}
+
+.mini-player[hidden] {
+  display: none;
+}
+
+.mini-player-video {
+  /* İzleme sayfasındaki oynatıcıyla aynı ad: küçük genişlik kuralları (VideoPlayer.css) burada da geçerli */
+  container: watch-player / inline-size;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 16 / 9;
+  background-color: var(--player-bg);
+}
+
+.mini-player-video .vp {
+  border-radius: 0;
+}
+
+.mini-player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+.mini-player-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mini-player-info:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.mini-player-title,
+.mini-player-channel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-player-title {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+}
+
+.mini-player-channel {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+/* Sayfanın son satırları kutunun altında kalmasın */
+.has-mini-player .content-area {
+  padding-bottom: 330px;
+}
+
+/* Telefonda daha küçük: arkadaki sayfa görünsün */
+@media (max-width: 600px) {
+  .mini-player {
+    width: min(240px, 66vw);
+  }
+
+  .has-mini-player .content-area {
+    padding-bottom: 240px;
+  }
+}
+
+@keyframes mini-player-in {
+  from { transform: translateY(16px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-player { animation: none; }
+}
