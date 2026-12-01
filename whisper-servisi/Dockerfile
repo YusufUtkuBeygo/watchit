@@ -12,6 +12,8 @@ COPY app.py .
 
 # İndirilen model buraya kaydedilir (compose'ta kalıcı volume'e bağlı, her açılışta yeniden inmesin)
 ENV HF_HOME=/modeller
+# Yayında konteyner 1001 kullanıcısıyla çalışır (compose.prod.yaml); boş kasa bu klasörün sahipliğini alır
+RUN mkdir -p /modeller && chown 1001:1001 /modeller
 
 EXPOSE 8000
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

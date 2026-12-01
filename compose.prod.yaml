@@ -2,8 +2,8 @@
 # Kullanım (sunucuda, repo kökünde):
 #   cp .env.prod.example .env.prod   # değerleri doldur, .env.prod repoya girmez
 #   docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
-# Geliştirmedeki backend/compose.yaml'dan farkı: backend ve frontend de konteynerde, portlar dışarı açılmaz
-# (yalnız frontend 80 ve dosyalar için MinIO 9000), Mailpit yok (gerçek SMTP servisi kullanılır).
+# Geliştirmedeki backend/compose.yaml'dan farkı: backend ve frontend de konteynerde, Mailpit yok (gerçek SMTP servisi).
+# İnternete açık tek servis Caddy'dir (80 ve 443); ötekilere yalnız bu dosyanın iç ağından ulaşılır.
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg15-trixie
@@ -25,9 +25,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-admin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY gerekli}
     command: server /data
-    # Video ve resimler tarayıcıya doğrudan buradan gider (imzalı yükleme de buraya)
-    ports:
-      - "9000:9000"
+    # Dış kapısı yok: video ve resimler Caddy üzerinden (FILE_HOST) gider, imzalı yükleme de oradan gelir
     volumes:
       - minio_kasa:/data
     restart: unless-stopped
@@ -39,8 +37,10 @@ services:
       WHISPER_DEVICE: cpu
       WHISPER_COMPUTE_TYPE: int8
       # Veritabanındaki adresler tarayıcıya göre (PUBLIC_FILE_URL); konteynerin içinden MinIO'ya servis adıyla gidilir
-      PUBLIC_FILE_URL: ${PUBLIC_FILE_URL:-http://localhost:9000}
+      PUBLIC_FILE_URL: https://${FILE_HOST:?FILE_HOST gerekli}
       INTERNAL_FILE_URL: http://minio:9000
+    # root olmayan kullanıcı (imajda /modeller bu kullanıcının)
+    user: "1001:1001"
     volumes:
       - whisper_modeller:/modeller
     restart: unless-stopped
@@ -53,15 +53,17 @@ services:
       SERVER_PORT: "8080"
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET gerekli}
-      TOKEN_PEPPER: ${TOKEN_PEPPER:-}
+      # Boş bırakılırsa JWT anahtarı kullanılır (boş değer anahtar olarak geçmesin)
+      TOKEN_PEPPER: ${TOKEN_PEPPER:-${JWT_SECRET}}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-admin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       # Backend MinIO'ya iç ağdan bağlanır; tarayıcıya giden dosya adresleri PUBLIC_FILE_URL ile yazılır
       MINIO_URL: http://minio:9000
-      MINIO_PUBLIC_URL: ${PUBLIC_FILE_URL:-http://localhost:9000}
+      MINIO_PUBLIC_URL: https://${FILE_HOST}
       # Yayında her SQL sorgusu loga yazılmaz
       SHOW_SQL: "false"
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Anahtar yoksa uygulama yine açılır, yalnız yapay zekâ çalışmaz (boş değer açılışı engelliyordu)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-anahtar-yok}
       WHISPER_URL: http://media:8000
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -70,12 +72,17 @@ services:
       MAIL_SMTP_AUTH: "true"
       MAIL_STARTTLS: "true"
       MAIL_FROM: ${MAIL_FROM:-WatchIt <no-reply@watchit.local>}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      FRONTEND_URL: https://${SITE_HOST:?SITE_HOST gerekli}
+      # API tanıtım sayfası (Swagger) yayında kapalı
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
     depends_on:
       db:
         condition: service_healthy
       minio:
         condition: service_started
+    # Java sunucunun bütün belleğini almasın (sınırın %75'i; ölçümde en fazla ~620 MB kullandı, 1 Aralık)
+    mem_limit: 1g
     # Sağlık ucu: {"status":"UP"} (veritabanı bağlantısı dahil). Frontend backend sağlıklı olunca başlar
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
@@ -86,14 +93,31 @@ services:
 
   frontend:
     build: ./frontend
-    ports:
-      - "80:8080"
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
 
+  # Dış kapı: HTTPS ve yönlendirme (ops/caddy/Caddyfile)
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      FILE_HOST: ${FILE_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Sertifikalar burada durur: konteyner yenilenince yeniden istenmesin (sertifika kuruluşunun haftalık sınırı var)
+      - caddy_kasa:/data
+    depends_on:
+      - frontend
+      - minio
+    restart: unless-stopped
+
 volumes:
+  caddy_kasa:
   postgres_kasa:
   minio_kasa:
   whisper_modeller:
