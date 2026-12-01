@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import './InfoPages.css';
 
-//Sol menünün altındaki bağlantıların sayfaları. Metinler bu projeye özel ve sade; hukuki metin değil (ders projesi)
+//Sol menünün altındaki bağlantıların sayfaları. Metinler bu projeye özel ve sade; hukuki metin değil (test ve deneyim projesi)
 const PAGES = {
   about: {
     title: 'WatchIt hakkında',
     sections: [
-      ['Ne bu?', 'WatchIt, video yükleyip izleyebileceğin, yorum yazıp abone olabileceğin bir video platformu. Sunucu Uygulama Geliştirme dersinin dönem projesi olarak geliştiriliyor.'],
+      ['Ne bu?', 'WatchIt, video yükleyip izleyebileceğin, yorum yazıp abone olabileceğin bir video platformu. Test ve deneyim amaçlı bir öğrenci projesidir, ticari bir hizmet değildir.'],
       ['Nasıl çalışır?', 'Yüklenen video arka planda her tarayıcıda oynayacak biçime çevrilir, sonra 240p-720p arası kalitelere ayrılır (HLS); oynatıcı bağlantına göre kaliteyi seçer. Videodaki konuşmalar yazıya çevrilir, böylece altyazı çıkar ve “Videoya sor” ile videoya soru sorabilirsin.'],
       ['Kullanılan teknolojiler', 'Java 21 ve Spring Boot, PostgreSQL (pgvector), MinIO, React. Konuşmayı yazıya Whisper, soruları Gemini çevirir.'],
     ],
@@ -26,24 +26,20 @@ const PAGES = {
       ['Kim görür?', 'İzleme geçmişin, beğenilerin, aboneliklerin ve gizli listelerin yalnız sana görünür. E-postan başka kullanıcılara gösterilmez.'],
       ['Bu tarayıcıda tutulanlar', 'Giriş anahtarın, tema seçimin, oynatıcı tercihlerin ve İndirilenler listen bu tarayıcıda durur. Ayarlar sayfasından temizleyebilirsin.'],
       ['Silme', 'Hesabını silince her şeyin silinir; yalnız gönderdiğin geri bildirimler isimsiz olarak kalır.'],
-      ['Ayrıntı', 'Hangi verinin hangi amaçla ve hangi hukuki sebeple işlendiği, kime aktarıldığı ve haklarınla ilgili metin: KVKK Aydınlatma Metni.'],
     ],
-    link: { to: '/kvkk', label: 'KVKK Aydınlatma Metni' },
+    link: { to: '/kvkk', label: 'Kişisel veriler' },
   },
-  //TASLAK (28 Kasım 2026): yayından önce [köşeli parantezli] yerler doldurulmalı ve metin bir hukukçuya gösterilmeli
+  //Kısa bilgilendirme (karar 1 Aralık 2026): site yalnız tanıdıklara gösterilen bir öğrenci projesi.
+  //Herkese açık bir hizmete dönerse ayrıntılı KVKK metni yazılmalı (28 Kasım taslağı git geçmişinde)
   kvkk: {
-    title: 'KVKK Aydınlatma Metni',
-    note: 'Bu metin taslaktır; yayından önce hukuki kontrolden geçirilecektir.',
+    title: 'Kişisel veriler (KVKK)',
+    note: 'WatchIt test ve deneyim amaçlı bir öğrenci projesidir.',
     sections: [
-      ['Veri sorumlusu', '6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri sorumlusu [Ad Soyad], iletişim: [e-posta adresi]. Bu metin, WatchIt’i kullanırken kişisel verilerinin nasıl işlendiğini açıklar.'],
-      ['Hangi verileri işliyoruz?', 'Kimlik ve iletişim: kullanıcı adı, e-posta adresi. Hesap güvenliği: şifrenin geri çevrilemez özeti (şifrenin kendisi değil), e-posta doğrulama ve şifre sıfırlama kodlarının özeti, son şifre değişikliği zamanı. Kullanım: yüklediğin videolar ve kapaklar, kanal bilgilerin, yorumların, beğenilerin, aboneliklerin, oynatma listelerin, kliplerin, izleme geçmişin ve kaldığın yer, “Videoya sor” ile sorduğun sorular, şikayetlerin ve geri bildirimlerin. Teknik: görüntülenme ve kötüye kullanım sınırları için kısa süreli IP adresi (yalnız sunucu belleğinde), tarayıcında oluşan hata kayıtları (hata metni, sayfa, tarayıcı bilgisi).'],
-      ['Hangi amaçla?', 'Hesabını açmak ve korumak; videoları saklayıp yayınlamak, farklı kalitelere çevirmek ve yazıya dökmek; yorum, abonelik, bildirim ve önerileri sunmak; “Videoya sor” sorularını cevaplamak; spam ve kötüye kullanımı önlemek; şikayet edilen içeriği incelemek; hataları bulup düzeltmek; yasal yükümlülükleri yerine getirmek.'],
-      ['Hukuki sebep', 'Hizmetin sunulması için gerekli veriler KVKK m. 5/2-c (sözleşmenin kurulması ve ifası) kapsamında; güvenlik, kötüye kullanımın önlenmesi ve hata takibi m. 5/2-f (meşru menfaat) kapsamında; yasal saklama ve resmi taleplere yanıt m. 5/2-ç (hukuki yükümlülük) kapsamında işlenir.'],
-      ['Kime aktarılıyor?', 'Herkese açık içeriklerin (videolar, kanal bilgileri, yorumlar, kullanıcı adı) diğer kullanıcılar tarafından görülmesi hizmetin doğasıdır. Video konuşmalarından çıkan metin ve “Videoya sor” soruları, cevap üretmek için Google LLC’nin Gemini hizmetine (yurt dışı) gönderilir. Doğrulama ve şifre sıfırlama e-postaları [e-posta hizmet sağlayıcısı] üzerinden gönderilir. Veriler [sunucu sağlayıcısı ve ülkesi] sunucularında saklanır. Yurt dışına aktarım KVKK m. 9 kapsamında yapılır. Yasal zorunluluk hâlinde yetkili kurumlarla paylaşılabilir. Veriler satılmaz ve reklam amacıyla kullanılmaz.'],
-      ['Ne kadar saklıyoruz?', 'Hesabın açık olduğu sürece. Hesabını silince videoların, yorumların, beğenilerin, aboneliklerin, listelerin ve geçmişin hemen silinir; geri bildirimlerin isimsiz kalır. Silinen veriler yedeklerden de en geç 14 gün içinde silinir. Tarayıcı hata kayıtları 30 gün tutulur. Kod ve bağlantılar kısa sürelidir (doğrulama kodu 15 dakika, şifre sıfırlama bağlantısı 30 dakika).'],
-      ['Çerezler', 'WatchIt çerez kullanmaz. Giriş anahtarın, tema seçimin, oynatıcı tercihlerin ve İndirilenler listen yalnız kendi tarayıcının deposunda (localStorage) durur.'],
-      ['Hakların', 'KVKK m. 11 uyarınca verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, işlenme amacını öğrenme, aktarıldığı kişileri bilme, eksik ya da yanlışsa düzeltilmesini, silinmesini ya da yok edilmesini isteme, bunların aktarıldığı kişilere bildirilmesini isteme, otomatik analiz sonucuna itiraz etme ve zarara uğradıysan zararın giderilmesini isteme haklarına sahipsin. Hesap bilgilerini Hesabım sayfasından değiştirebilir, hesabını oradan silebilirsin.'],
-      ['Başvuru', 'Taleplerini [e-posta adresi] adresine, kayıtlı e-posta adresinden yazabilirsin. Başvurun en geç 30 gün içinde ücretsiz yanıtlanır. Yanıtı yeterli bulmazsan Kişisel Verileri Koruma Kurulu’na şikayette bulunabilirsin.'],
+      ['Ne saklıyoruz?', 'Kullanıcı adın, e-postan, şifrenin geri çevrilemez özeti ve sitede yaptıkların: videoların, yorumların, beğenilerin, aboneliklerin, listelerin, kliplerin, izleme geçmişin, bildirimlerin, şikayet ve geri bildirimlerin. Kötüye kullanımı sınırlamak için IP adresin kısa süre sunucu belleğinde durur; tarayıcıda oluşan hatalar 30 gün tutulur.'],
+      ['Neden?', 'Yalnız siteyi çalıştırmak, korumak ve hataları düzeltmek için. Satılmaz, reklam için kullanılmaz.'],
+      ['Google’a gidenler', 'Videolardan alınan kareler, konuşmalardan çıkan metin ve “Videoya sor”a yazdıkların, yapay zekâ (Gemini) için yurt dışındaki Google’a gönderilir. Ücretsiz sürüm kullanıldığı için Google bunları hizmetlerini geliştirmekte kullanabilir ve görevlileri inceleyebilir. Kişisel ya da gizli bilgi yazma, görünmesini istemediğin kişilerin olduğu video yükleme.'],
+      ['Silme', 'Hesabım sayfasından hesabını sildiğinde verilerin silinir; geri bildirimlerin isimsiz kalır. Yedeklerden en geç 14 gün içinde silinir.'],
+      ['Soru ve istek', 'Verilerinle ilgili bilgi, düzeltme ya da silme isteğini Geri bildirim gönder sayfasından yazabilirsin.'],
     ],
   },
 };
