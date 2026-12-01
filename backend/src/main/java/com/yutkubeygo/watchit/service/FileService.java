@@ -31,12 +31,29 @@ public class FileService {
     @Value("${minio.public-url}")
     private String minioUrl;
 
+    //Kova uygulama açılınca hazırlansın mı
+    @Value("${minio.prepare-on-startup:true}")
+    private boolean prepareOnStartup;
+
     public FileService(MinioClient minioClient) {
         this.minioClient = minioClient;
     }
 
-    //Kova hazırlandı mı? Uygulama açıkken hazırlık yalnız ilk yüklemede yapılır
+    //Kova hazırlandı mı? Hazırlık açılışta (olmadıysa ilk yüklemede) bir kez yapılır
     private boolean bucketReady = false;
+
+    //Uygulama açılınca kova hazır olsun: yeni sunucuya taşınan dosyalar ilk yüklemeyi beklemeden okunabilsin.
+    //Depoya ulaşılamazsa uygulama yine açılır, ilk yüklemede yeniden denenir. Testlerde kapalı (build.gradle)
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void prepareBucketOnStartup() {
+        if (!prepareOnStartup)
+            return;
+        try {
+            prepareBucket();
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(FileService.class).warn("Dosya kovası açılışta hazırlanamadı: {}", e.getMessage());
+        }
+    }
 
     //Kova yoksa oluşturur ve içindeki dosyaları herkesin okuyabilmesine izin verir
     //İzin yalnız okuma (s3:GetObject): adresini bilen dosyayı açar, kimse listeleyemez, yazamaz, silemez
