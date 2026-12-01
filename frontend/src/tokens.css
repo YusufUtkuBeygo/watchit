@@ -186,6 +186,7 @@
   /* Üst üste binme sırası (büyük olan üstte) */
   --z-raised: 1;          /* kaydırırken yapışan pencere başlığı */
   --z-navbar: 100;
+  --z-mini-player: 110;   /* sağ alttaki küçük oynatıcı */
   --z-popover: 120;       /* "Kaydet" kutusu */
   --z-dropdown: 150;      /* kullanıcı ve bildirim menüsü */
   --z-drawer-backdrop: 155;

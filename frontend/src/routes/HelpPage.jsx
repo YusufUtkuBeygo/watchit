@@ -10,7 +10,7 @@ const FAQ = [
   ['Klip nasıl oluştururum?', 'İzleme sayfasındaki “Klip” düğmesine bas; başlangıç videonun o anıdır, süreyi 5-60 saniye arasında seç. Kliplerin sol menüde “Klipler”de durur, bağlantısını paylaşabilirsin.'],
   ['Kurs nedir?', 'Kanal sahibinin “kurs” olarak yayınladığı sıralı oynatma listesi. Kurslar sayfasında hangi derslerini izlediğin görünür.'],
   ['Şifremi unuttum.', 'Giriş penceresinde “Şifremi unuttum”a bas, e-postanı yaz. Gelen bağlantı 30 dakika geçerli ve tek kullanımlık. Şifren değişince bütün cihazlardaki eski oturumlar kapanır.'],
-  ['Klavye kısayolları neler?', 'Boşluk/K oynat-durdur, ←/→ 5 sn, J/L 10 sn, ↑/↓ ses, M sesi kapat, F tam ekran, C altyazı, T sinema modu, I resim içinde resim, 0-9 videonun o yüzdesine atla.'],
+  ['Klavye kısayolları neler?', 'Boşluk/K oynat-durdur, ←/→ 5 sn, J/L 10 sn, ↑/↓ ses, M sesi kapat, F tam ekran, C altyazı, T sinema modu, I küçük oynatıcı, 0-9 videonun o yüzdesine atla.'],
   ['Hesabımı nasıl silerim?', 'Hesabım sayfasının en altında. Hesap silinince kanalın, videoların, yorumların, beğenilerin ve listelerin de silinir; geri alınamaz.'],
 ];
 

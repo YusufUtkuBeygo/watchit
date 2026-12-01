@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Pencil, Trash2, VideoOff, CircleAlert, RotateCw } from 'lucide-react';
 import { getVideoById, deleteVideoById } from '../services/videoService';
@@ -17,14 +17,12 @@ import ReportButton from '../components/ReportButton';
 import ChapterList from '../components/ChapterList';
 import AskVideoPanel from '../components/AskVideoPanel';
 import RelatedVideos from '../components/RelatedVideos';
+import PlayerSlot from '../components/PlayerSlot';
 import QueuePanel from '../components/QueuePanel';
 import { nextInQueue } from '../services/queueService';
 import { formatViews } from '../utils/format';
 import { WatchSkeleton } from '../components/Skeleton';
 import './WatchPage.css';
-
-//Oynatıcı (Video.js) ayrı parça olarak yalnız izleme sayfasında indirilir; ana sayfa hafif kalır
-const VideoPlayer = lazy(() => import('../components/VideoPlayer'));
 
 //Dönüştürme durumu bu aralıkla yeniden okunur (yalnız sahibi videosunu izlerken)
 const PROCESSING_POLL_MS = 5000;
@@ -58,6 +56,7 @@ function WatchPage() {
     const next = nextInQueue(Number(id));
     if (next) navigate(`/watch/${next.id}`);
   }, [id, navigate]);
+  const handlePlayError = useCallback(() => setPlayError(true), []);
   //Giriş yapanın kanalı (video onunsa düzenle/sil gösterilir)
   const [myChannelId, setMyChannelId] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -231,19 +230,17 @@ function WatchPage() {
             }
           />
         ) : (
-          //key: başka videoya, dönüşmüş dosyaya geçince ya da "Tekrar dene"de oynatıcı baştan kurulur
-          <Suspense fallback={null}>
-          <VideoPlayer
-            key={`${video.id}-${video.videoUrl}-${playAttempt}`}
+          //playerKey: başka videoya, dönüşmüş dosyaya geçince ya da "Tekrar dene"de oynatıcı baştan kurulur
+          <PlayerSlot
+            playerKey={`${video.id}-${video.videoUrl}-${playAttempt}`}
             video={video}
-            onError={() => setPlayError(true)}
+            onError={handlePlayError}
             exposeRef={playerRef}
             marks={askMarks}
             theater={theater}
             onToggleTheater={toggleTheater}
             onEnded={playNextInQueue}
           />
-          </Suspense>
         )}
       </div>
 

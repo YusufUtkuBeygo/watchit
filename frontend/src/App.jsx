@@ -32,6 +32,7 @@ const FeedbackPage = lazy(() => import('./routes/FeedbackPage'));
 const InfoPage = lazy(() => import('./routes/InfoPage'));
 import VerifyEmailBanner from './components/VerifyEmailBanner';
 import ErrorBoundary from './components/ErrorBoundary';
+import PlayerProvider from './context/PlayerProvider';
 import ToastHost from './components/ToastHost';
 import { RowListSkeleton } from './components/Skeleton';
 //En son: bileşen stillerinin üstüne yazan mikro etkileşimler
@@ -61,6 +62,8 @@ function App() {
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   return (
+    //Oynatıcı sayfaların üstünde yaşar: sayfa değişirken küçük kutuda oynamaya devam edebilsin
+    <PlayerProvider>
     <div className={`app-container ${isSidebarOpen ? '' : 'sidebar-hidden'} ${isDrawer ? 'drawer-mode' : ''}`}>
       <a href="#icerik" className="skip-link">İçeriğe geç</a>
       <Navbar onMenuClick={toggleSidebar} isMenuOpen={isSidebarOpen} />
@@ -111,6 +114,7 @@ function App() {
       </div>
       <ToastHost />
     </div>
+    </PlayerProvider>
   );
 }
 
