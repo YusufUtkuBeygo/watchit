@@ -323,7 +323,7 @@ const Sidebar = ({ isOpen, onClose, isDrawer }) => {
           <Link to="/kvkk">KVKK</Link>
           <Link to="/terms">Politika ve Güvenlik</Link>
         </nav>
-        <p className="sidebar-copyright">© 2026 WatchIt</p>
+        <p className="sidebar-copyright">© 2026 WatchIt<br />Test ve deneyim projesi</p>
       </footer>
 
       <div className="sidebar-theme">

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { forgotPassword } from '../services/authService';
@@ -223,6 +224,13 @@ const LoginModal = ({ isOpen, onClose }) => {
             <button type="button" className="login-switch-btn login-forgot" onClick={() => goTo('forgot')}>
               Şifremi unuttum
             </button>
+          )}
+
+          {isRegister && (
+            <p className="login-info">
+              Bu bir öğrenci test projesidir. Başka yerde kullandığın şifreyi yazma; hesabını istediğin zaman silebilirsin.{' '}
+              <Link to="/kvkk" className="login-note-link" onClick={handleClose}>Hangi verileri saklıyoruz?</Link>
+            </p>
           )}
 
           {errorMessage && <p className="login-error">{errorMessage}</p>}
