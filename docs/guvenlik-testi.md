@@ -87,3 +87,12 @@ Güncellemelerden sonra: testler 276/276 (MinIO'lu ve MinIO'suz), `ops/guvenlik-
 
 Saldırı betiği artık repoda: `python3 ops/guvenlik-testi/saldiri.py [http://localhost:8090]` (geçici kullanıcıları kendisi siler).
 Kalıcı yetki testleri `OwnershipAccessTest` her PR'da CI'da çalışır.
+
+## Yayın paketi turu (1 Aralık 2026)
+
+Yayın paketi (Caddy + HTTPS) yerelde gerçek verinin kopyasıyla kuruldu; saldırı betiği HTTPS kapısından çalıştırıldı:
+**143 kontrol, 0 bulgu**. Ayrıca bakılanlar: MinIO'nun kova listesi, yönetim ucu, PUT/DELETE dışarıdan `404`; imzasız yükleme `400`;
+Swagger kapalı; `http` → `https`; uydurma `X-Forwarded-For` hız sınırını aşamıyor; demo hesapların repodaki şifresi yayında geçersiz;
+CSP ile sayfalar ve oynatıcı Chromium ve Firefox'ta ihlal vermeden çalışıyor. Kurulum sırasında bulunup düzeltilenler: boş
+`GEMINI_API_KEY` backend'in açılışını engelliyordu; boş `TOKEN_PEPPER` JWT anahtarına düşmek yerine boş anahtar olarak geçiyordu.
+Yapılamayan: gerçek alan adı ve gerçek sertifika (sunucuda bakılacak).

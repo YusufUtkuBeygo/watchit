@@ -8,16 +8,23 @@ Kullanım (repo kökünde, backend açıkken):
     python3 ops/guvenlik-testi/saldiri.py http://localhost:8081  # başka port
 Çıktı: "Sonuç: N kontrol geçti, M bulgu" ve bulguların listesi. 0 bulgu beklenir.
 """
-import base64, hashlib, hmac, json, subprocess, sys, threading, time, uuid
+import base64, hashlib, hmac, json, os, subprocess, sys, threading, time, uuid
 import requests
 
 API = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
-BUCKET = "http://localhost:9000/watchit-images/"
+#Yayın paketine karşı: KOVA=https://dosya.alan/watchit-images/ DB=<veritabanı konteyneri> SERTIFIKA=hayir (kendi sertifikamız)
+BUCKET = os.environ.get("KOVA", "http://localhost:9000/watchit-images/")
+DB = os.environ.get("DB", "postgres_veritabani")
+if os.environ.get("SERTIFIKA") == "hayir":
+    import urllib3
+    urllib3.disable_warnings()
+    _istek = requests.sessions.Session.request
+    requests.sessions.Session.request = lambda self, *a, **k: _istek(self, *a, **{**k, "verify": False})
 sonuc = {"ok": 0, "bulgu": []}
 
 
 def sql(q):
-    return subprocess.run(["docker", "exec", "postgres_veritabani", "psql", "-U", "postgres", "-d", "watchit", "-Atc", q],
+    return subprocess.run(["docker", "exec", DB, "psql", "-U", "postgres", "-d", "watchit", "-Atc", q],
                           capture_output=True, text=True).stdout.strip()
 
 

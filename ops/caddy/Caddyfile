@@ -1,0 +1,61 @@
+# Sitenin dış kapısı (Caddy). İnternete açık tek servis budur; öteki konteynerlere yalnız iç ağdan ulaşılır.
+# - HTTPS sertifikasını kendisi alır ve yeniler (alan adı bu sunucuyu göstermeli, 80 ve 443 açık olmalı).
+# - SITE_HOST (ör. watchit.dev)       -> frontend (nginx); /api istekleri oradan backend'e gider
+# - FILE_HOST (ör. dosya.watchit.dev) -> MinIO'daki dosyalar (video, resim) ve imzalı yükleme
+{
+	# Yönetim ucu kapalı: ayar yalnız bu dosyadan değişir
+	admin off
+}
+
+{$SITE_HOST} {
+	encode zstd gzip
+
+	# Güvenlik başlıkları (">": içerideki servis aynı başlığı gönderdiyse onun yerine geçer). CSP: sayfaya yalnız sitenin kendi betikleri girer; biri içeriğe betik sokabilse bile çalışmaz.
+	# blob: oynatıcı (HLS parçaları) ve yükleme önizlemesi için; style 'unsafe-inline': React'in style={...} kullanımı
+	header {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options nosniff
+		>X-Frame-Options DENY
+		>Referrer-Policy strict-origin-when-cross-origin
+		>Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		>Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://{$FILE_HOST}; media-src 'self' blob: https://{$FILE_HOST}; connect-src 'self' blob: https://{$FILE_HOST}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	reverse_proxy frontend:8080
+}
+
+{$FILE_HOST} {
+	# Yalnız kovanın içindeki dosyalar okunur; MinIO'nun geri kalanı (yönetim, kova listesi) dışarıya kapalı.
+	# Yükleme: tarayıcı imzalı formu tam olarak kova adresine POST eder (FileService.createUploadUrl)
+	@oku {
+		method GET HEAD OPTIONS
+		path_regexp ^/watchit-images/.+
+	}
+	@yukle {
+		method POST OPTIONS
+		path /watchit-images /watchit-images/
+	}
+
+	header {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options nosniff
+		# Bir dosya web sayfası gibi açılsa bile içinde hiçbir şey çalışmaz
+		>Content-Security-Policy "default-src 'none'; sandbox"
+		>X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	handle @oku {
+		reverse_proxy minio:9000
+	}
+	handle @yukle {
+		request_body {
+			max_size 2100MB
+		}
+		reverse_proxy minio:9000
+	}
+	handle {
+		respond 404
+	}
+}

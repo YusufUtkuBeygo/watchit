@@ -85,6 +85,7 @@ tasks.named('test') {
 	systemProperty 'visual.run-on-startup', 'false'
 	systemProperty 'visual.enabled', 'false'
 	systemProperty 'storage.orphan-cleanup.enabled', 'false'
+	systemProperty 'minio.prepare-on-startup', 'false'
 }
 
 //Videoya soru sor değerlendirmesi (gerçek Gemini + yerel veritabanı gerekir, CI'da çalışmaz): ./gradlew eval
@@ -104,6 +105,7 @@ tasks.register('eval', Test) {
 	systemProperty 'visual.run-on-startup', 'false'
 	systemProperty 'visual.enabled', 'false'
 	systemProperty 'storage.orphan-cleanup.enabled', 'false'
+	systemProperty 'minio.prepare-on-startup', 'false'
 	testLogging {
 		showStandardStreams = true
 	}
