@@ -11,6 +11,8 @@ skills-lock.json
 
 # Yayın ayarları (şifreler)
 .env.prod
+.env.sunucu1
+.env.sunucu2
 
 # ops/yedek.sh çıktısı (veritabanı dökümü ve dosyalar; repoya girmez)
 yedekler/

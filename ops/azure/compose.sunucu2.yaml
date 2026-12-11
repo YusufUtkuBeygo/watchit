@@ -1,0 +1,44 @@
+# Azure kurulumu, SUNUCU 2 (B2ats_v2, AMD, 1 GB): dosya deposu (MinIO) + medya servisi (Whisper, ffmpeg).
+# Bu makinenin dış IP'si yoktur; yalnız sunucu 1 iç ağdan ulaşır (Azure ağ güvenlik grubu, ops/azure/README.md).
+#
+# Kullanım (sunucu 2'de, repo kökünde):
+#   cp ops/azure/.env.sunucu2.example .env.sunucu2
+#   docker compose -f ops/azure/compose.sunucu2.yaml --env-file .env.sunucu2 up -d
+#
+# Bellek: Whisper modeli (~1,5 GB) makineden büyük. Model ilk istekte yüklenir; boşta beklerken sayfaları takas
+# alanına (swap) iner, MinIO bellekte kalır. Sonuç: her şey çalışır, yazıya çevirme tek sunuculu kuruluma göre yavaştır.
+# Çok yavaş kalırsa .env.sunucu2'de WHISPER_MODEL=small yapılır (daha küçük, daha az isabetli).
+services:
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY gerekli}
+    command: server /data
+    ports:
+      # Yalnız iç ağ adresinden dinlenir; dışarıdan erişim zaten yok (dış IP yok + ağ güvenlik grubu)
+      - "${SUNUCU2_IP:?SUNUCU2_IP gerekli}:9000:9000"
+    volumes:
+      - minio_kasa:/data
+    mem_limit: 256m
+    restart: unless-stopped
+
+  media:
+    image: ${IMAJ_DEPOSU:?IMAJ_DEPOSU gerekli}/watchit-media:${IMAJ_ETIKETI:-latest}
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3-turbo}
+      WHISPER_DEVICE: cpu
+      WHISPER_COMPUTE_TYPE: int8
+      # Veritabanındaki adresler tarayıcıya göre; dosyalar aynı makinedeki MinIO'dan doğrudan okunur
+      PUBLIC_FILE_URL: https://${FILE_HOST:?FILE_HOST gerekli}
+      INTERNAL_FILE_URL: http://minio:9000
+    user: "1001:1001"
+    ports:
+      - "${SUNUCU2_IP}:8000:8000"
+    volumes:
+      - whisper_modeller:/modeller
+    restart: unless-stopped
+
+volumes:
+  minio_kasa:
+  whisper_modeller:

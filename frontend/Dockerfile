@@ -1,5 +1,6 @@
 # WatchIt frontend imajı: Node ile derlenir, nginx ile sunulur (son imajda Node yok, yalnız statik dosyalar)
-FROM node:22-alpine AS build
+# --platform=$BUILDPLATFORM: derleme bu bilgisayarın mimarisinde (çıkan dosyalar her işlemcide aynı); ARM imajı emülatörsüz derlenir
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
