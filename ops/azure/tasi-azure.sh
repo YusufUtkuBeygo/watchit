@@ -15,8 +15,8 @@ KOVA=watchit-images
 ISLEM="${1:?kullanım: tasi-azure.sh veritabani <dokum> | dosyalar <klasör>}"
 KAYNAK="${2:?kaynak dosya/klasör gerekli}"
 
-# .env dosyasından tek değer okur (şifre ekrana yazılmaz)
-oku() { sed -n "s/^$1=//p" "$2" | tail -n1; }
+# .env dosyasından tek değer okur (şifre ekrana yazılmaz); sifre-gir.sh'in koyduğu tek tırnaklar atılır
+oku() { sed -n "s/^$1=//p" "$2" | tail -n1 | sed "s/^'\(.*\)'\$/\1/"; }
 
 onay() {
   if [ "${ONAY:-}" != "evet" ]; then

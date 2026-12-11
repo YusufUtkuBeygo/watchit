@@ -57,7 +57,8 @@ az postgres flexible-server db create -g watchit -s watchit-db -n watchit
 Ayrıca: Cost Management → Budgets → `watchit-aylik`: aylık 9 $, %80'de e-posta.
 
 **Veritabanı şifresi:** rastgele üretildi, kimse bilmiyor. Portal → `watchit-db` → **Reset password** ile sen belirle,
-`.env.azure`'daki `DB_PASSWORD`'a yaz.
+sonra bilgisayardan `ssh -t -i ~/.ssh/watchit_azure watchit@<SUNUCU_IP> watchit/ops/azure/sifre-gir.sh`
+(şifreyi ve Gemini anahtarını ekrana göstermeden `.env.azure`'a yazar; özel karakterler güvenli).
 
 ## 1. Alan adı (Name.com)
 My Domains → watchit.studio → **Manage DNS Records**, iki A kaydı, ikisi de sunucunun dış IP'si:
