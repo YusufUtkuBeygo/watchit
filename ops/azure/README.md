@@ -52,7 +52,7 @@ az postgres flexible-server create -g watchit -l denmarkeast -n watchit-db --tie
   --storage-size 32 --version 16 --admin-user watchitadmin --admin-password "<rastgele>" \
   --public-access <SUNUCU_IP> --backup-retention 7
 az postgres flexible-server parameter set -g watchit -s watchit-db -n azure.extensions -v VECTOR,UNACCENT
-az postgres flexible-server db create -g watchit -s watchit-db -d watchit
+az postgres flexible-server db create -g watchit -s watchit-db -n watchit
 ```
 Ayrıca: Cost Management → Budgets → `watchit-aylik`: aylık 9 $, %80'de e-posta.
 
