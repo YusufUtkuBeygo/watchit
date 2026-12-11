@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Yeni Azure sanal makinesini (Ubuntu 24.04) WatchIt için hazırlar: Docker + takas alanı (swap) + otomatik güvenlik güncellemesi.
-# Her iki sunucuda bir kez çalıştırılır:  sudo bash ops/azure/sunucu-hazirla.sh
+# Sunucuda bir kez çalıştırılır:  sudo bash ops/azure/sunucu-hazirla.sh
 #
-# Takas alanı neden: makineler 1 GB. Bellek dolunca Linux az kullanılan sayfaları diske yazar; program
-# öldürülmez, yalnız yavaşlar. Sunucu 2'de Whisper modeli (~1,5 GB) ancak böyle sığar.
+# Takas alanı neden: makine 1 GB. Bellek dolunca Linux az kullanılan sayfaları diske yazar; program
+# öldürülmez, yalnız yavaşlar. Bütün servisler (backend, MinIO, Whisper) 1 GB'a ancak böyle sığar.
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "sudo ile çalıştır" >&2; exit 1; }
 

@@ -1,0 +1,105 @@
+# Azure kurulumu: TEK bedava sunucu (B2ats_v2, AMD, 2 çekirdek, 1 GB) + Azure'un yönetilen PostgreSQL'i (B1ms, bedava).
+# Öğrenci aboneliğinde yalnız bu sunucu türü açılabiliyor (11 Aralık 2026: ARM türü izinli bölgelerin hiçbirinde yok).
+# Kılavuz: ops/azure/README.md
+#
+# Kullanım (sunucuda, repo kökünde):
+#   cp ops/azure/.env.azure.example .env.azure   # değerleri doldur, repoya girmez
+#   docker compose -f ops/azure/compose.azure.yaml --env-file .env.azure up -d
+#
+# Bellek: makine 1 GB, servislerin toplamı daha fazla. Takas alanı (swap, ops/azure/sunucu-hazirla.sh) sayesinde
+# hepsi çalışır: boşta bekleyen Whisper modeli diske iner, site bellekte kalır. Az kullanılan bir site için yeterli.
+# İmajlar sunucuda derlenmez (Gradle 1 GB'ı tüketir): bilgisayarda derlenip ghcr.io'ya gönderilir (imajlari-gonder.sh).
+services:
+  backend:
+    image: ${IMAJ_DEPOSU:?IMAJ_DEPOSU gerekli}/watchit-backend:${IMAJ_ETIKETI:-latest}
+    environment:
+      # Azure PostgreSQL: şifreli bağlantı zorunlu
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:?DB_HOST gerekli}:5432/watchit?sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:?DB_USER gerekli}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD gerekli}
+      SERVER_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET gerekli}
+      TOKEN_PEPPER: ${TOKEN_PEPPER:-${JWT_SECRET}}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-admin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY gerekli}
+      MINIO_URL: http://minio:9000
+      MINIO_PUBLIC_URL: https://${FILE_HOST:?FILE_HOST gerekli}
+      WHISPER_URL: http://media:8000
+      SHOW_SQL: "false"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-anahtar-yok}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: "true"
+      MAIL_STARTTLS: "true"
+      MAIL_FROM: ${MAIL_FROM:-WatchIt <no-reply@watchit.local>}
+      FRONTEND_URL: https://${SITE_HOST:?SITE_HOST gerekli}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    # Java'ya 700 MB (yığın %75 ≈ 525 MB; 11 Aralık denemesi: açılışta 430 MB). Aşarsa swap'a taşar, öldürülmez
+    mem_limit: 700m
+    depends_on:
+      - minio
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      start_period: 180s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    image: ${IMAJ_DEPOSU}/watchit-frontend:${IMAJ_ETIKETI:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 64m
+    restart: unless-stopped
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    command: server /data
+    # Dış kapısı yok: dosyalar Caddy üzerinden (FILE_HOST)
+    volumes:
+      - minio_kasa:/data
+    mem_limit: 256m
+    restart: unless-stopped
+
+  media:
+    image: ${IMAJ_DEPOSU}/watchit-media:${IMAJ_ETIKETI:-latest}
+    environment:
+      # 1 GB'lık makinede büyük model (large-v3-turbo, ~1,5 GB) çok yavaş kalır; küçük model varsayılan
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_DEVICE: cpu
+      WHISPER_COMPUTE_TYPE: int8
+      PUBLIC_FILE_URL: https://${FILE_HOST}
+      INTERNAL_FILE_URL: http://minio:9000
+    user: "1001:1001"
+    volumes:
+      - whisper_modeller:/modeller
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      FILE_HOST: ${FILE_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_kasa:/data
+    depends_on:
+      - frontend
+      - minio
+    mem_limit: 128m
+    restart: unless-stopped
+
+volumes:
+  caddy_kasa:
+  minio_kasa:
+  whisper_modeller:
