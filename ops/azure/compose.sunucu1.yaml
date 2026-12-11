@@ -1,0 +1,77 @@
+# Azure kurulumu, SUNUCU 1 (B2pts_v2, ARM, 1 GB): dış kapı (Caddy) + site (frontend) + backend.
+# İnternete açık tek makine budur. Veritabanı Azure'un yönetilen PostgreSQL'i, MinIO ve medya servisi sunucu 2'de.
+# Kılavuz: ops/azure/README.md
+#
+# Kullanım (sunucu 1'de, repo kökünde):
+#   cp ops/azure/.env.sunucu1.example .env.sunucu1   # değerleri doldur, repoya girmez
+#   docker compose -f ops/azure/compose.sunucu1.yaml --env-file .env.sunucu1 up -d
+#
+# İmajlar burada derlenmez (1 GB'lık makinede Gradle derlemesi belleği tüketir): bilgisayarda derlenip
+# GitHub Container Registry'ye gönderilir (ops/azure/imajlari-gonder.sh), sunucu yalnız indirir.
+services:
+  backend:
+    image: ${IMAJ_DEPOSU:?IMAJ_DEPOSU gerekli}/watchit-backend:${IMAJ_ETIKETI:-latest}
+    environment:
+      # Azure PostgreSQL: şifreli bağlantı zorunlu (sslmode=require)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:?DB_HOST gerekli}:5432/watchit?sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:?DB_USER gerekli}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD gerekli}
+      SERVER_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET gerekli}
+      TOKEN_PEPPER: ${TOKEN_PEPPER:-${JWT_SECRET}}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-admin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY gerekli}
+      # MinIO ve medya servisi sunucu 2'de: Azure sanal ağındaki iç IP'den gidilir (dışarıya kapalı)
+      MINIO_URL: http://${SUNUCU2_IP:?SUNUCU2_IP gerekli}:9000
+      MINIO_PUBLIC_URL: https://${FILE_HOST:?FILE_HOST gerekli}
+      WHISPER_URL: http://${SUNUCU2_IP}:8000
+      SHOW_SQL: "false"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-anahtar-yok}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: "true"
+      MAIL_STARTTLS: "true"
+      MAIL_FROM: ${MAIL_FROM:-WatchIt <no-reply@watchit.local>}
+      FRONTEND_URL: https://${SITE_HOST:?SITE_HOST gerekli}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    # Makinenin tamamı 1 GB: Java'ya 700 MB (yığın bunun %75'i ≈ 525 MB; 1 Aralık ölçümünde en fazla ~620 MB).
+    # Sınır aşılırsa takas alanı (swap, ops/azure/sunucu-hazirla.sh) devreye girer, konteyner öldürülmez
+    mem_limit: 700m
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      start_period: 120s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    image: ${IMAJ_DEPOSU}/watchit-frontend:${IMAJ_ETIKETI:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 64m
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      FILE_HOST: ${FILE_HOST}
+      FRONTEND_ADRES: frontend:8080
+      MINIO_ADRES: ${SUNUCU2_IP}:9000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_kasa:/data
+    depends_on:
+      - frontend
+    mem_limit: 128m
+    restart: unless-stopped
+
+volumes:
+  caddy_kasa:

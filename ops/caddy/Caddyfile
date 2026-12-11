@@ -2,6 +2,8 @@
 # - HTTPS sertifikasını kendisi alır ve yeniler (alan adı bu sunucuyu göstermeli, 80 ve 443 açık olmalı).
 # - SITE_HOST (ör. watchit.dev)       -> frontend (nginx); /api istekleri oradan backend'e gider
 # - FILE_HOST (ör. dosya.watchit.dev) -> MinIO'daki dosyalar (video, resim) ve imzalı yükleme
+# - FRONTEND_ADRES / MINIO_ADRES: içerideki servislerin adresi. Boşsa tek sunucu kurulumundaki konteyner adları
+#   (compose.prod.yaml); Azure'da MinIO ayrı sunucuda olduğu için onun iç IP'si verilir (ops/azure/).
 {
 	# Yönetim ucu kapalı: ayar yalnız bu dosyadan değişir
 	admin off
@@ -22,7 +24,7 @@
 		-Server
 	}
 
-	reverse_proxy frontend:8080
+	reverse_proxy {$FRONTEND_ADRES:frontend:8080}
 }
 
 {$FILE_HOST} {
@@ -47,13 +49,13 @@
 	}
 
 	handle @oku {
-		reverse_proxy minio:9000
+		reverse_proxy {$MINIO_ADRES:minio:9000}
 	}
 	handle @yukle {
 		request_body {
 			max_size 2100MB
 		}
-		reverse_proxy minio:9000
+		reverse_proxy {$MINIO_ADRES:minio:9000}
 	}
 	handle {
 		respond 404
